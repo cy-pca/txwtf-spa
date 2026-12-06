@@ -38,7 +38,17 @@ npm ci
 npx jest
 ```
 
-Playwright needs a server to test against: `PLAYWRIGHT_TEST_BASE_URL=<url> npx playwright test`.
+Playwright needs a server to test against. CI uses the stub backend, which
+serves `web/` as the TX.WTF server does and answers the few API calls the specs
+make for real (most stub the API in the page):
+
+```bash
+python3 tests/stub_txwtf.py --web web --port 8087 &
+PLAYWRIGHT_TEST_BASE_URL=http://127.0.0.1:8087 npx playwright test
+```
+
+A nightly CI run also tests against a real backend, `txwtf-cp312` from
+cvcpkg.org, serving this `web/` through `TXWTF_WEB_DIR`.
 
 ## License
 
