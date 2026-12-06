@@ -1,0 +1,153 @@
+name: CI
+
+# jest and Playwright for the web app. Playwright runs against
+# tests/stub_txwtf.py, which serves web/ the way the backend does and answers
+# the few API calls the specs make for real; most specs stub the API in the page.
+#
+# The nightly run (and a manual run) also runs Playwright against a real
+# backend: txwtf-cp312 at TXWTF_BACKEND_VERSION from cvcpkg.org, serving this
+# checkout's web/ through TXWTF_WEB_DIR. It catches drift in the contract with
+# the backend (docs/FRONTEND.md#contract-with-the-backend).
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 7 * * *"
+  workflow_dispatch:
+    inputs:
+      backend_version:
+        description: "txwtf-cp312 version for the backend run (default: TXWTF_BACKEND_VERSION)"
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  NODE_VERSION: "22"
+  # The first txwtf-cp312 with TXWTF_WEB_DIR (cy-pca/txwtf#40).
+  TXWTF_BACKEND_VERSION: "0.7.0"
+  # The cvcpkg CLI, pinned as cy-pca/txwtf's systemd-rehearsal.yml pins it.
+  CVCPKG_SHA: 77eeb5033af0ecb718146ff43d9d0e4c4ca7515d
+
+jobs:
+  jest:
+    name: Unit tests (jest)
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      # --ignore-scripts skips the Playwright browser download, which jest
+      # does not need.
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npx jest --ci
+
+  playwright-stub:
+    name: Browser tests (Playwright, stub backend)
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - name: Start the stub backend
+        run: |
+          python3 -I tests/stub_txwtf.py --web web --port 8087 \
+            --log "$RUNNER_TEMP/stub-unhandled.log" > "$RUNNER_TEMP/stub.log" 2>&1 &
+          for _ in $(seq 1 20); do
+            curl -sf http://127.0.0.1:8087/health > /dev/null && exit 0
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/stub.log"
+          exit 1
+      - name: Playwright
+        env:
+          PLAYWRIGHT_TEST_BASE_URL: http://127.0.0.1:8087
+        run: npx playwright test
+      - name: Requests the stub didn't answer
+        if: always()
+        run: |
+          if [ -s "$RUNNER_TEMP/stub-unhandled.log" ]; then
+            sort "$RUNNER_TEMP/stub-unhandled.log" | uniq -c | sort -rn
+          else
+            echo "none"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report-stub
+          path: frontend/playwright-report
+          retention-days: 14
+
+  playwright-backend:
+    name: Browser tests (Playwright, txwtf-cp312 backend)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - name: cvcpkg CLI
+        run: |
+          python3 -m venv "$RUNNER_TEMP/cvcpkg-cli"
+          "$RUNNER_TEMP/cvcpkg-cli/bin/pip" install --quiet \
+            "cvcpkg @ git+https://github.com/cy-pca/cvcpkg@${CVCPKG_SHA}"
+          echo "$RUNNER_TEMP/cvcpkg-cli/bin" >> "$GITHUB_PATH"
+      - name: Install txwtf-cp312
+        env:
+          REQUESTED: ${{ inputs.backend_version }}
+        run: |
+          VERSION="${REQUESTED:-$TXWTF_BACKEND_VERSION}"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          cvcpkg install "txwtf-cp312==$VERSION" --org cy-pca --prefix "$RUNNER_TEMP/txwtf"
+      - name: Start the backend, serving this web/
+        run: |
+          mkdir -p "$RUNNER_TEMP/uploads"
+          env TXWTF_WEB_DIR="$PWD/web" \
+              TXWTF_DISABLE_BG_JOBS=1 \
+              TXWTF_RATE_LIMIT_ENABLED=0 \
+              TXWTF_STORAGE_PATH="$RUNNER_TEMP/uploads" \
+              TXWTF_API_JWT_SECRET="ci-$GITHUB_RUN_ID-$RANDOM$RANDOM" \
+            "$RUNNER_TEMP/txwtf/bin/txwtf" backend -h 127.0.0.1 -p 8087 \
+              --db-file "$RUNNER_TEMP/txwtf.db" > "$RUNNER_TEMP/backend.log" 2>&1 &
+          for _ in $(seq 1 60); do
+            curl -sf http://127.0.0.1:8087/health > /dev/null && break
+            sleep 2
+          done
+          curl -sf http://127.0.0.1:8087/health || { tail -50 "$RUNNER_TEMP/backend.log"; exit 1; }
+          # The backend must serve this checkout's web app, not one of its own.
+          curl -sf http://127.0.0.1:8087/static/js/api.js | cmp - web/js/api.js
+          echo "txwtf-cp312 $VERSION serving $PWD/web"
+      - name: Playwright
+        env:
+          PLAYWRIGHT_TEST_BASE_URL: http://127.0.0.1:8087
+        run: npx playwright test
+      - name: Backend log
+        if: failure()
+        run: tail -200 "$RUNNER_TEMP/backend.log"
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report-backend
+          path: frontend/playwright-report
+          retention-days: 14
