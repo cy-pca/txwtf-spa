@@ -8,7 +8,7 @@
  */
 
 const sodium = require('libsodium-wrappers-sumo');
-const { TxwtfE2EE, TxwtfE2EEMemoryStore } = require('../../txwtf/static/js/e2ee');
+const { TxwtfE2EE, TxwtfE2EEMemoryStore } = require('../../web/js/e2ee');
 
 // Argon2id backup derivation is deliberately slow; give those tests headroom.
 jest.setTimeout(30000);

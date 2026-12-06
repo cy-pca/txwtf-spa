@@ -1,11 +1,11 @@
 /**
  * Unit tests for the federation network-graph renderer
- * (txwtf/static/js/federation-admin.js — renderFederationGraph).
+ * (web/js/federation-admin.js — renderFederationGraph).
  *
  * The renderer is dependency-free and produces inline SVG, so we can assert on
  * the generated markup in jsdom without any charting library.
  */
-const fedAdmin = require('../../txwtf/static/js/federation-admin');
+const fedAdmin = require('../../web/js/federation-admin');
 
 describe('renderFederationGraph', () => {
     let container;

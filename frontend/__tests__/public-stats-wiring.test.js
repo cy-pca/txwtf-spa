@@ -12,10 +12,10 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.join(__dirname, '..', '..');
-const APP_JS = fs.readFileSync(path.join(ROOT, 'txwtf', 'static', 'js', 'app.js'), 'utf8');
+const APP_JS = fs.readFileSync(path.join(ROOT, 'web', 'js', 'app.js'), 'utf8');
 const PUBLIC_JS = fs.readFileSync(
-    path.join(ROOT, 'txwtf', 'static', 'js', 'public-stats.js'), 'utf8');
-const INDEX_HTML = fs.readFileSync(path.join(ROOT, 'txwtf', 'static', 'index.html'), 'utf8');
+    path.join(ROOT, 'web', 'js', 'public-stats.js'), 'utf8');
+const INDEX_HTML = fs.readFileSync(path.join(ROOT, 'web', 'index.html'), 'utf8');
 
 /** The source of a top-level `function name(...)` in app.js. */
 function extractFunction(source, name) {

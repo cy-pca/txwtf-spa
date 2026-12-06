@@ -7,10 +7,10 @@
  *
  * - /app/topup must round-trip through urlToScreen/screenToUrl.
  * - The SPA must subscribe to the channel and event type the backend uses
- *   for balance changes (txwtf/core/events.py: emit_bank_event publishes
+ *   for balance changes (cy-pca/txwtf's txwtf/core/events.py: emit_bank_event publishes
  *   EventType.BANK_BALANCE_CHANGED on events.bank.<user_id>). Those come
  *   from frontend/fixtures/events.json, which the backend's
- *   tests/test_events_fixture.py exports and keeps current.
+ *   tests/test_events_fixture.py exports; copy it here when it changes.
  * - A balance change while on the top-up screen refreshes its balance.
  */
 
@@ -18,8 +18,8 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.join(__dirname, '..', '..');
-const APP_JS = fs.readFileSync(path.join(ROOT, 'txwtf', 'static', 'js', 'app.js'), 'utf8');
-const TOPUP_JS = fs.readFileSync(path.join(ROOT, 'txwtf', 'static', 'js', 'topup.js'), 'utf8');
+const APP_JS = fs.readFileSync(path.join(ROOT, 'web', 'js', 'app.js'), 'utf8');
+const TOPUP_JS = fs.readFileSync(path.join(ROOT, 'web', 'js', 'topup.js'), 'utf8');
 const EVENTS = JSON.parse(
     fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'events.json'), 'utf8'));
 
@@ -77,7 +77,7 @@ describe('/app/topup deep link', () => {
     });
 
     test('index.html has the screen the route shows', () => {
-        const html = fs.readFileSync(path.join(ROOT, 'txwtf', 'static', 'index.html'), 'utf8');
+        const html = fs.readFileSync(path.join(ROOT, 'web', 'index.html'), 'utf8');
         expect(html).toContain('id="screen-topup"');
     });
 });

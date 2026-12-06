@@ -12,7 +12,7 @@
  * emojis survive truncation.
  */
 
-// Mirror of truncateHtmlPreview() in txwtf/static/js/app.js.
+// Mirror of truncateHtmlPreview() in web/js/app.js.
 function truncateHtmlPreview(html, maxLength) {
     const container = document.createElement('div');
     container.innerHTML = html || '';

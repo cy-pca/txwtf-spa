@@ -1,6 +1,6 @@
 /**
  * The browser key store and the cross-tab lock in TxwtfMessagingE2EE
- * (txwtf/static/js/messaging-e2ee.js), phase W0 of
+ * (web/js/messaging-e2ee.js), phase W0 of
  * docs/roadmap/MULTI_DEVICE_E2EE.md:
  *
  *   - two accounts on one browser store each get their own identity, and an
@@ -16,8 +16,8 @@
  */
 
 const sodium = require('libsodium-wrappers-sumo');
-const { TxwtfE2EE, TxwtfE2EEMemoryStore } = require('../../txwtf/static/js/e2ee');
-const { TxwtfMessagingE2EE } = require('../../txwtf/static/js/messaging-e2ee');
+const { TxwtfE2EE, TxwtfE2EEMemoryStore } = require('../../web/js/e2ee');
+const { TxwtfMessagingE2EE } = require('../../web/js/messaging-e2ee');
 
 jest.setTimeout(30000);
 

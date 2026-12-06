@@ -5,7 +5,7 @@
  * GIFs or videos (mp4/webm). GIFs animate natively as <img>/CSS background,
  * but videos must render via a muted, looping, controls-free <video>.
  *
- * These tests mirror the helper functions in txwtf/static/js/app.js
+ * These tests mirror the helper functions in web/js/app.js
  * (isVideoMediaUrl, applyBackgroundMedia, applyAvatarMedia) and assert the
  * video vs image rendering decisions and attributes.
  */

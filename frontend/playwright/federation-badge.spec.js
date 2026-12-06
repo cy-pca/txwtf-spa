@@ -1,6 +1,6 @@
 /**
  * SPA E2E tests for the federated identity helpers
- * (txwtf/static/js/federation-badge.js).
+ * (web/js/federation-badge.js).
  *
  * The jest suite (frontend/__tests__/federation-badge.test.js) exercises the
  * helpers through a CommonJS `require`, which takes the module.exports branch

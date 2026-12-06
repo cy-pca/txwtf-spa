@@ -2,8 +2,8 @@
  * TxwtfWebSocket authenticates with single-use tickets from POST /ws/ticket
  * (docs/MESSAGING.md, "Authenticating a socket"), never with ?token=.
  */
-const { TxwtfAPI } = require('../../txwtf/static/js/api');
-const TxwtfWebSocket = require('../../txwtf/static/js/txwtf-websocket');
+const { TxwtfAPI } = require('../../web/js/api');
+const TxwtfWebSocket = require('../../web/js/txwtf-websocket');
 
 const TOKEN = 'header.session-jwt.signature';
 

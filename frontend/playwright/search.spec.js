@@ -3,7 +3,7 @@
  *
  * Unlike the jest suite (frontend/__tests__/global-search.test.js), which
  * mirrors the render/routing logic, this spec drives the REAL functions
- * shipped in txwtf/static/js/app.js — showSearchModal(), performGlobalSearch(),
+ * shipped in web/js/app.js — showSearchModal(), performGlobalSearch(),
  * renderSearchResults(), switchSearchCategory() and navigateSearchResult() —
  * inside a browser, with the /search/search endpoint stubbed. It pins the
  * navbar wiring, the modal lifecycle, category-aware rendering (including the

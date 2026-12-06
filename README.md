@@ -1,0 +1,45 @@
+# txwtf-spa
+
+The TX.WTF web app: the single-page app a TX.WTF server serves at `/app`. It is
+hand-written HTML, CSS and JavaScript with no build step, a client of the TX.WTF
+API like [nicotina](https://github.com/cy-pca/nicotina).
+
+It was carved out of [cy-pca/txwtf](https://github.com/cy-pca/txwtf), history
+included ([roadmap](https://github.com/cy-pca/txwtf/blob/master/docs/roadmap/SPA_SPLIT.md)).
+
+## Layout
+
+- `web/` is the app, as installed under `share/txwtf-spa/web`: `index.html`,
+  `js/`, `css/`, `img/` and `textures/`.
+- `frontend/__tests__/` holds the jest unit tests, and `frontend/playwright/` the
+  browser tests.
+- `docs/FRONTEND.md` describes the app and its
+  [contract with the backend](docs/FRONTEND.md#contract-with-the-backend): the
+  `/app` routes, the branding IDs and `config.json`.
+
+## Two ways to deploy
+
+- **With the backend.** The TX.WTF server serves `web/` at `/app` and `/static`
+  from `TXWTF_WEB_DIR`. No `config.json` is needed.
+- **On its own.** Any static server serves `web/` at `/static`, with `/app` and
+  `/app/*` answering `index.html`. A `config.json` beside `index.html` names
+  the backend:
+
+  ```json
+  {"api_base": "https://tx.example.com", "public_base": "https://tx.example.com"}
+  ```
+
+  The backend lists this app's origin in `TXWTF_CORS_ORIGINS`.
+
+## Tests
+
+```bash
+npm ci
+npx jest
+```
+
+Playwright needs a server to test against: `PLAYWRIGHT_TEST_BASE_URL=<url> npx playwright test`.
+
+## License
+
+MIT; see [LICENSE](LICENSE).

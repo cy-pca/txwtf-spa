@@ -13,15 +13,15 @@ const fs = require('fs');
 const path = require('path');
 
 const HTML = fs.readFileSync(
-    path.join(__dirname, '..', '..', 'txwtf', 'static', 'index.html'),
+    path.join(__dirname, '..', '..', 'web', 'index.html'),
     'utf8'
 );
 const CSS = fs.readFileSync(
-    path.join(__dirname, '..', '..', 'txwtf', 'static', 'css', 'app.css'),
+    path.join(__dirname, '..', '..', 'web', 'css', 'app.css'),
     'utf8'
 );
 const APP_JS = fs.readFileSync(
-    path.join(__dirname, '..', '..', 'txwtf', 'static', 'js', 'app.js'),
+    path.join(__dirname, '..', '..', 'web', 'js', 'app.js'),
     'utf8'
 );
 

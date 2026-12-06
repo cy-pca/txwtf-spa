@@ -2,7 +2,7 @@
 // Phase 9): `sendFederatedTransfer` and `getFederatedTransfers` wrap the
 // JWT-authenticated `/wallet/federation/*` endpoints.
 
-const { TxwtfAPI } = require('../../txwtf/static/js/api');
+const { TxwtfAPI } = require('../../web/js/api');
 
 function okJsonResponse(payload = {}) {
   return {

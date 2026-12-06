@@ -1,5 +1,5 @@
 /**
- * The Double Ratchet's decrypt is transactional (txwtf/static/js/e2ee.js):
+ * The Double Ratchet's decrypt is transactional (web/js/e2ee.js):
  * a forged or corrupted message throws and leaves the ratchet state exactly
  * as it was, and a skipped message key is spent only when it opened its
  * message. Before this, a forged header ran the DH ratchet step (or deleted a
@@ -8,7 +8,7 @@
  */
 
 const sodium = require('libsodium-wrappers-sumo');
-const { TxwtfE2EE } = require('../../txwtf/static/js/e2ee');
+const { TxwtfE2EE } = require('../../web/js/e2ee');
 
 jest.setTimeout(30000);
 

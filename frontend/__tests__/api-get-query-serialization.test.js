@@ -6,7 +6,7 @@
 // before_id, hashtag list offset, post replies, etc.) because the server
 // then fell back to its defaults and returned page 1 forever.
 
-const { TxwtfAPI } = require('../../txwtf/static/js/api');
+const { TxwtfAPI } = require('../../web/js/api');
 
 function okJsonResponse(payload = {}) {
   return {

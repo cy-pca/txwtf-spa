@@ -20,11 +20,11 @@ const fs = require('fs');
 const path = require('path');
 
 const CSS = fs.readFileSync(
-    path.join(__dirname, '..', '..', 'txwtf', 'static', 'css', 'app.css'),
+    path.join(__dirname, '..', '..', 'web', 'css', 'app.css'),
     'utf8'
 );
 
-// Mirror of processPostContent() mention/hashtag span output (txwtf/static/js/app.js).
+// Mirror of processPostContent() mention/hashtag span output (web/js/app.js).
 function processPostContent(content) {
     if (!content) return '';
     let processed = content;

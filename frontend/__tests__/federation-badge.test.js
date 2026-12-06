@@ -1,8 +1,8 @@
 /**
  * Unit tests for the federated identity rendering helpers
- * (txwtf/static/js/federation-badge.js, Phase 5 item 3).
+ * (web/js/federation-badge.js, Phase 5 item 3).
  */
-const fed = require('../../txwtf/static/js/federation-badge');
+const fed = require('../../web/js/federation-badge');
 
 describe('TxwtfFederation identity helpers', () => {
     beforeEach(() => {

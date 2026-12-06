@@ -10,7 +10,7 @@ The frontend is a single-page application (SPA) built with:
 - **Three.js** - WebGL 3D graphics library (for backgrounds)
 - **Vanilla JavaScript** - No framework dependencies
 
-All frontend files are located in `txwtf/static/`:
+All frontend files are located in `web/`:
 - `index.html` - Main HTML structure
 - `js/api.js` - API client for backend communication
 - `js/app.js` - Application logic and UI handling
@@ -18,9 +18,10 @@ All frontend files are located in `txwtf/static/`:
 - `js/backgrounds/earth.js` - WebGL Earth background renderer
 - `css/app.css` - Custom styles
 
-The SPA is moving to its own repository, `cy-pca/txwtf-spa`
-([roadmap](roadmap/SPA_SPLIT.md)). [Contract with the backend](#contract-with-the-backend)
-below is what the two sides agree on.
+This repository, `cy-pca/txwtf-spa`, was carved out of `cy-pca/txwtf`
+([roadmap](https://github.com/cy-pca/txwtf/blob/master/docs/roadmap/SPA_SPLIT.md)). [Contract with the backend](#contract-with-the-backend)
+below is what the two sides agree on; the backend keeps the same section in its
+own `docs/FRONTEND.md`.
 
 ## Site Branding
 
@@ -501,13 +502,13 @@ The interface is responsive and works on:
 ## Contract with the backend
 
 The SPA and the backend are deployed together or apart
-([roadmap](roadmap/SPA_SPLIT.md)). These are the things each side relies on;
+([roadmap](https://github.com/cy-pca/txwtf/blob/master/docs/roadmap/SPA_SPLIT.md)). These are the things each side relies on;
 tests on both sides read this section, so keep its tables in this form.
 
 ### Where the backend finds the SPA
 
 The backend serves the SPA from `TXWTF_WEB_DIR`, which defaults to the
-package's `txwtf/static/` (to the installed `txwtf-spa` once the split lands):
+package's `web/` (to the installed `txwtf-spa` once the split lands):
 
 - `/app` and `/app/{path}` answer the directory's `index.html`, with the
   site's branding written in (see [Branding](#branding)). Link-unfurling
@@ -527,7 +528,7 @@ default images under `/static/img/` (`txwtf/core/defaults.py`).
 The backend emits these `/app` URLs: search results (`txwtf/core/search.py`),
 federation actor profiles (`txwtf/core/federation.py`), the permalink and embed
 pages' "open in app" links (`txwtf/api/social.py`) and the crawler redirect.
-The SPA must route each one to its screen. `tests/test_frontend_web_dir.py`
+The SPA must route each one to its screen. The backend's `tests/test_frontend_web_dir.py`
 checks that every `/app` URL the backend builds is listed here, and the SPA's
 `frontend/__tests__/app-route-contract.test.js` checks that each example below
 opens its screen.

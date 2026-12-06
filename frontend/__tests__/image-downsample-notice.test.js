@@ -5,7 +5,7 @@
  * option checked, the server may shrink it and report `downsampled: true`
  * along with the original byte count. The frontend then shows a toast built
  * by formatDownsampleMessage(). These tests mirror the helper functions in
- * txwtf/static/js/app.js (formatFileSize, formatDownsampleMessage).
+ * web/js/app.js (formatFileSize, formatDownsampleMessage).
  */
 
 function formatFileSize(bytes) {

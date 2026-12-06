@@ -1,7 +1,7 @@
 {
-  "name": "txwtf-frontend-tests",
+  "name": "txwtf-spa",
   "version": "0.6.0",
-  "description": "Frontend unit and browser tests for TX.WTF",
+  "description": "The TX.WTF web app (single-page app) and its tests",
   "private": true,
   "scripts": {
     "test": "npm run test:frontend",

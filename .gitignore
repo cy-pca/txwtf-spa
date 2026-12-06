@@ -1,0 +1,5 @@
+node_modules/
+test-results/
+frontend/playwright-report/
+frontend/coverage/
+web/config.json

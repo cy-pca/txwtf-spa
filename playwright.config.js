@@ -13,7 +13,7 @@ module.exports = defineConfig({
   // and libsodium from three external CDNs.
   //
   // Blocking those origins looks like the better fix and is not: Bulma comes
-  // from cdn.jsdelivr.net (txwtf/static/index.html:7), and without it the
+  // from cdn.jsdelivr.net (web/index.html:7), and without it the
   // is-hidden class stops applying, so every visibility assertion in the
   // suite inverts.
   // 180s, raised from 90s, because the runners differ in speed by about 2x and

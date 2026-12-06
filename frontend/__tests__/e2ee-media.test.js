@@ -9,7 +9,7 @@
  */
 
 const sodium = require('libsodium-wrappers-sumo');
-const { TxwtfE2EE } = require('../../txwtf/static/js/e2ee');
+const { TxwtfE2EE } = require('../../web/js/e2ee');
 
 jest.setTimeout(30000);
 

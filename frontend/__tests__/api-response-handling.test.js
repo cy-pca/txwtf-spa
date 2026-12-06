@@ -1,4 +1,4 @@
-const { TxwtfAPI } = require('../../txwtf/static/js/api');
+const { TxwtfAPI } = require('../../web/js/api');
 
 describe('TxwtfAPI.request', () => {
   let api;

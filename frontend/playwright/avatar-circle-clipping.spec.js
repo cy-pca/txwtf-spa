@@ -12,7 +12,7 @@
  * 128 x (128 * h / w), the `is-rounded` 9999px radius turned that box into
  * an ellipse, and `object-fit: cover` had nothing to crop.
  *
- * txwtf/static/css/app.css now pins `figure.image > img.is-rounded` (and the
+ * web/css/app.css now pins `figure.image > img.is-rounded` (and the
  * <video> variant) to the figure box (`width/height: 100%;
  * aspect-ratio: 1 / 1; object-fit: cover`), so the upload is cropped to a
  * square and the rounded radius clips it to a true circle.

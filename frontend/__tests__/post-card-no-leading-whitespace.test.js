@@ -13,7 +13,7 @@
  */
 
 function buildContentHtml({ id, processedContent, truncatedProcessed, shouldTruncate }) {
-    // Mirrors txwtf/static/js/app.js createPostCard content block.
+    // Mirrors web/js/app.js createPostCard content block.
     if (shouldTruncate) {
         return (
             `<div class="post-content post-content-truncated" data-post-id="${id}">${truncatedProcessed}` +

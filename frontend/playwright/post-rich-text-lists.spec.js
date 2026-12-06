@@ -10,7 +10,7 @@
  * what _normalize_quill_lists emits) therefore computed to
  * `list-style-type: none` and read as plain indented lines.
  *
- * txwtf/static/css/app.css now restores `list-style-type` (disc / decimal),
+ * web/css/app.css now restores `list-style-type` (disc / decimal),
  * `list-style-position: outside` and `li { display: list-item }` for both
  * `.post-content` (post cards, post screen) and `.embedded-post-content`
  * (quoted / reposted posts).

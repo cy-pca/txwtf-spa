@@ -14,7 +14,7 @@
  * name has to come from aria-label/title. That is not cosmetic -- it is the
  * only name a screen reader gets. It is also enforced by the layout:
  * .profile-card-actions .button is 2.5em wide with no horizontal padding
- * (txwtf/static/css/app.css:4351), so a visible label cannot fit.
+ * (web/css/app.css:4351), so a visible label cannot fit.
  *
  * The show/hide gating happens in renderProfile() based on
  * state.user.id === profile.id; that comparison is unit-friendly to stub

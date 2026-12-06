@@ -5,7 +5,7 @@
  * from the base module, but with a `test` whose `page` fixture seeds a
  * non-WebGL background BEFORE any page script runs.
  *
- * Why: the inline bootstrap at the bottom of txwtf/static/index.html boots the
+ * Why: the inline bootstrap at the bottom of web/index.html boots the
  * three.js "earth" globe whenever WebGL is available and
  * navigator.hardwareConcurrency > 2, and the server's background setting does
  * not override that client choice. On headless CI there is no GPU, so the globe

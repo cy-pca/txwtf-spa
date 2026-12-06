@@ -6,6 +6,6 @@ module.exports = {
     '\\.(css|less|scss|sass)$': 'identity-obj-proxy'
   },
   testMatch: ['**/__tests__/**/*.test.js'],
-  collectCoverageFrom: ['txwtf/static/js/**/*.js'],
+  collectCoverageFrom: ['web/js/**/*.js'],
   coverageDirectory: 'frontend/coverage'
 };

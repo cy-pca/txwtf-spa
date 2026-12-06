@@ -1,13 +1,13 @@
 /**
  * Unit tests for the newly-surfaced federation-admin panels
- * (txwtf/static/js/federation-admin.js): network health, cross-domain value,
+ * (web/js/federation-admin.js): network health, cross-domain value,
  * network-messaging limits and federated-search limits.
  *
  * Each loader reads from window.txwtfApi and renders into a pre-defined
  * container, failing independently so a single broken endpoint never blanks the
  * screen. We stub the API and assert on the generated markup in jsdom.
  */
-const fedAdmin = require('../../txwtf/static/js/federation-admin');
+const fedAdmin = require('../../web/js/federation-admin');
 
 function setApi(overrides) {
     window.txwtfApi = Object.assign(

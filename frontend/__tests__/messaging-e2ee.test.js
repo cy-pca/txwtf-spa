@@ -1,6 +1,6 @@
 /**
  * High-level opt-in E2EE messaging controller tests
- * (txwtf/static/js/messaging-e2ee.js).
+ * (web/js/messaging-e2ee.js).
  *
  * Exercises the full browser-side flow the DM UI relies on, against an
  * in-memory fake of the E2EE server endpoints: identity publish, lazy X3DH
@@ -11,8 +11,8 @@
  */
 
 const sodium = require('libsodium-wrappers-sumo');
-const { TxwtfE2EE, TxwtfE2EEMemoryStore } = require('../../txwtf/static/js/e2ee');
-const { TxwtfMessagingE2EE } = require('../../txwtf/static/js/messaging-e2ee');
+const { TxwtfE2EE, TxwtfE2EEMemoryStore } = require('../../web/js/e2ee');
+const { TxwtfMessagingE2EE } = require('../../web/js/messaging-e2ee');
 
 jest.setTimeout(30000);
 

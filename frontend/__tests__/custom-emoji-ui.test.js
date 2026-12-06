@@ -12,19 +12,19 @@ const fs = require('fs');
 const path = require('path');
 
 const CSS = fs.readFileSync(
-    path.join(__dirname, '..', '..', 'txwtf', 'static', 'css', 'app.css'),
+    path.join(__dirname, '..', '..', 'web', 'css', 'app.css'),
     'utf8'
 );
 const HTML = fs.readFileSync(
-    path.join(__dirname, '..', '..', 'txwtf', 'static', 'index.html'),
+    path.join(__dirname, '..', '..', 'web', 'index.html'),
     'utf8'
 );
 const APP_JS = fs.readFileSync(
-    path.join(__dirname, '..', '..', 'txwtf', 'static', 'js', 'app.js'),
+    path.join(__dirname, '..', '..', 'web', 'js', 'app.js'),
     'utf8'
 );
 
-// Mirror of the client-side guard in submitCreateEmoji() (txwtf/static/js/app.js).
+// Mirror of the client-side guard in submitCreateEmoji() (web/js/app.js).
 function validateEmojiInput({ name, imageUrl, unicode }) {
     if (!name) return 'Please enter a shortcode name.';
     if (!imageUrl && !unicode) {

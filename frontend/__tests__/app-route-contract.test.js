@@ -13,12 +13,12 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.join(__dirname, '..', '..');
-const APP_JS = fs.readFileSync(path.join(ROOT, 'txwtf', 'static', 'js', 'app.js'), 'utf8');
-const INDEX_HTML = fs.readFileSync(path.join(ROOT, 'txwtf', 'static', 'index.html'), 'utf8');
+const APP_JS = fs.readFileSync(path.join(ROOT, 'web', 'js', 'app.js'), 'utf8');
+const INDEX_HTML = fs.readFileSync(path.join(ROOT, 'web', 'index.html'), 'utf8');
 const FRONTEND_MD = fs.readFileSync(path.join(ROOT, 'docs', 'FRONTEND.md'), 'utf8');
 
-const { TxwtfAPI } = require('../../txwtf/static/js/api');
-const TxwtfWebSocket = require('../../txwtf/static/js/txwtf-websocket');
+const { TxwtfAPI } = require('../../web/js/api');
+const TxwtfWebSocket = require('../../web/js/txwtf-websocket');
 
 /** Rows of a marked table in FRONTEND.md, as arrays of cells without backticks. */
 function contractTable(name) {

@@ -7,7 +7,7 @@
  * down the wire contract for the new attachment-storage endpoints.
  */
 
-const { TxwtfAPI } = require('../../txwtf/static/js/api');
+const { TxwtfAPI } = require('../../web/js/api');
 
 function jsonResponse(body, { status = 200 } = {}) {
     return {

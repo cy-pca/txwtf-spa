@@ -1,7 +1,7 @@
 /**
  * Encrypted media store — SPA controller orchestration tests.
  *
- * Exercises txwtf/static/js/media-store.js (TxwtfMediaStore) end-to-end with
+ * Exercises web/js/media-store.js (TxwtfMediaStore) end-to-end with
  * REAL libsodium crypto (TxwtfE2EE) and a fake in-memory server, proving:
  *   - client-side size-limit enforcement,
  *   - encrypt → self-wrap → upload → per-viewer grant on upload,
@@ -17,12 +17,12 @@
  */
 
 const sodium = require('libsodium-wrappers-sumo');
-const { TxwtfE2EE } = require('../../txwtf/static/js/e2ee');
+const { TxwtfE2EE } = require('../../web/js/e2ee');
 const {
     TxwtfMediaStore,
     parseViewer,
     MAX_ENCRYPTED_BYTES,
-} = require('../../txwtf/static/js/media-store');
+} = require('../../web/js/media-store');
 
 jest.setTimeout(30000);
 

@@ -2,7 +2,7 @@
  * Regression tests for #357 (notification.message) and #370 (link-preview
  * og_description). Both fields may contain server-rendered HTML markup that
  * must be rendered as plain text in the UI, not as literal tags or escaped
- * entities. The fix in txwtf/static/js/app.js uses a shared stripHtmlTags()
+ * entities. The fix in web/js/app.js uses a shared stripHtmlTags()
  * helper backed by a detached DOM element. These tests mirror that
  * implementation against jsdom and verify the contract.
  */
