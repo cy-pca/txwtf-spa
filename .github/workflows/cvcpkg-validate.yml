@@ -1,0 +1,85 @@
+name: cvcpkg validate
+
+# Validates recipes/ and packs both packages without publishing:
+#   - txwtf-spa is built and its test.sh run;
+#   - txwtf-full's test.sh runs the newest published txwtf-cp312 in its range
+#     against the txwtf-spa just packed. Until such a txwtf-cp312 is
+#     published, that step says so and is skipped.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # The cvcpkg CLI, pinned as cy-pca/txwtf pins it.
+  CVCPKG_SHA: 77eeb5033af0ecb718146ff43d9d0e4c4ca7515d
+
+jobs:
+  validate:
+    name: cvcpkg validate and pack
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      # txwtf-full depends on txwtf-cp312, whose recipe lives in cy-pca/txwtf;
+      # validate checks that every dependency names a known recipe.
+      - name: cy-pca/txwtf recipes
+        uses: actions/checkout@v4
+        with:
+          repository: cy-pca/txwtf
+          path: _txwtf
+          sparse-checkout: recipes
+          persist-credentials: false
+
+      - name: Check the version
+        run: echo "VERSION=$(.github/scripts/check-version.sh)" >> "$GITHUB_ENV"
+
+      - name: Install cvcpkg (pinned)
+        run: |
+          python3 -m venv "$RUNNER_TEMP/cvcpkg-venv"
+          "$RUNNER_TEMP/cvcpkg-venv/bin/pip" install --quiet \
+            "cvcpkg[validate] @ git+https://github.com/cy-pca/cvcpkg@${CVCPKG_SHA}"
+          echo "$RUNNER_TEMP/cvcpkg-venv/bin" >> "$GITHUB_PATH"
+
+      - name: cvcpkg validate recipes/
+        run: |
+          cvcpkg validate --no-default-recipes \
+            --recipes-dir "$PWD/_txwtf/recipes" \
+            --recipes-dir "$PWD/recipes" "$PWD/recipes"
+
+      - name: Pack txwtf-spa
+        run: |
+          cvcpkg pack txwtf-spa --recipes-dir recipes \
+            --prefix "$RUNNER_TEMP/spa-prefix" --output-dir dist
+          ls -l dist
+
+      - name: Pack txwtf-full
+        run: |
+          bundle="$(ls dist/txwtf-spa-*.tar.gz)"
+          set +e
+          .github/scripts/full-deps.sh "$RUNNER_TEMP/full-prefix" "$bundle"
+          status=$?
+          set -e
+          if [ "$status" = 3 ]; then
+            echo "::notice::No published txwtf-cp312 is in txwtf-full's range yet; skipping txwtf-full."
+            exit 0
+          fi
+          [ "$status" = 0 ] || exit "$status"
+          cvcpkg pack txwtf-full --recipes-dir recipes \
+            --prefix "$RUNNER_TEMP/full-prefix" --output-dir dist
+          ls -l dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cvcpkg-bundles-${{ env.VERSION }}
+          path: dist/*.tar.gz
+          if-no-files-found: error
+          retention-days: 7

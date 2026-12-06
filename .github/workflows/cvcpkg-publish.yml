@@ -1,0 +1,121 @@
+name: cvcpkg publish
+
+# Builds, packs and publishes txwtf-spa and txwtf-full to cvcpkg.org (org
+# cy-pca) when a v* tag is pushed. The tag must equal package.json's version
+# and both recipes' upstream_version (.github/scripts/check-version.sh).
+#
+# txwtf-full is published only when a published txwtf-cp312 satisfies its
+# range, and after its test.sh has served this txwtf-spa from that backend.
+# If the backend it needs isn't out yet, run this by hand from the tag later
+# with packages=txwtf-full: txwtf-spa is then packed for the test only and not
+# published again.
+#
+# Needs the cvcpkg-publish environment with the CVCPKG_PUBLISHER_TOKEN secret.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish to cvcpkg.org (run from a v* tag). Unticked: build and pack only."
+        type: boolean
+        default: false
+      packages:
+        description: "Which packages"
+        type: choice
+        options: [both, txwtf-spa, txwtf-full]
+        default: both
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cvcpkg-publish
+  cancel-in-progress: false
+
+env:
+  CVCPKG_SHA: 77eeb5033af0ecb718146ff43d9d0e4c4ca7515d
+  CVCPKG_SERVER: https://cvcpkg.org
+  CVCPKG_ORG: cy-pca
+
+jobs:
+  publish:
+    name: Build, pack and publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    environment: cvcpkg-publish
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Check the version
+        env:
+          PUBLISH_INPUT: ${{ inputs.publish }}
+          PACKAGES_INPUT: ${{ inputs.packages }}
+        run: |
+          set -euo pipefail
+          version="$(.github/scripts/check-version.sh)"
+          publish=false
+          if [ "${GITHUB_EVENT_NAME}" = push ] || [ "${PUBLISH_INPUT}" = true ]; then
+            [ "${GITHUB_REF_TYPE}" = tag ] \
+              || { echo "::error::publishing needs a v* tag ref (got ${GITHUB_REF})"; exit 1; }
+            publish=true
+          fi
+          echo "VERSION=${version}" >> "${GITHUB_ENV}"
+          echo "PUBLISH=${publish}" >> "${GITHUB_ENV}"
+          echo "PACKAGES=${PACKAGES_INPUT:-both}" >> "${GITHUB_ENV}"
+          echo "txwtf-spa ${version}, publish=${publish}, packages=${PACKAGES_INPUT:-both}"
+
+      - name: Install cvcpkg (pinned)
+        run: |
+          python3 -m venv "$RUNNER_TEMP/cvcpkg-venv"
+          "$RUNNER_TEMP/cvcpkg-venv/bin/pip" install --quiet \
+            "cvcpkg[publish] @ git+https://github.com/cy-pca/cvcpkg@${CVCPKG_SHA}"
+          echo "$RUNNER_TEMP/cvcpkg-venv/bin" >> "$GITHUB_PATH"
+
+      - name: Pack txwtf-spa
+        run: |
+          set -euo pipefail
+          mkdir -p dist spa
+          cvcpkg pack txwtf-spa --recipes-dir recipes --prefix "$RUNNER_TEMP/spa-prefix" \
+            --bump --server "$CVCPKG_SERVER" --org "$CVCPKG_ORG" --output-dir spa
+          [ "$PACKAGES" = txwtf-full ] || cp spa/*.tar.gz dist/
+          ls -l spa dist
+
+      - name: Pack txwtf-full
+        if: env.PACKAGES != 'txwtf-spa'
+        run: |
+          set +e
+          .github/scripts/full-deps.sh "$RUNNER_TEMP/full-prefix" "$(ls spa/txwtf-spa-*.tar.gz)"
+          status=$?
+          set -e
+          if [ "$status" = 3 ]; then
+            echo "::warning::No published txwtf-cp312 is in txwtf-full's range yet; txwtf-full is not packed. Rerun this workflow from the tag with packages=txwtf-full once it is."
+            exit 0
+          fi
+          [ "$status" = 0 ] || exit "$status"
+          cvcpkg pack txwtf-full --recipes-dir recipes --prefix "$RUNNER_TEMP/full-prefix" \
+            --bump --server "$CVCPKG_SERVER" --org "$CVCPKG_ORG" --output-dir dist
+          ls -l dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cvcpkg-bundles-${{ env.VERSION }}
+          path: dist/*.tar.gz
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish to cvcpkg.org
+        if: env.PUBLISH == 'true'
+        env:
+          CVCPKG_TOKEN: ${{ secrets.CVCPKG_PUBLISHER_TOKEN }}
+        run: |
+          set -euo pipefail
+          [ -n "${CVCPKG_TOKEN:-}" ] \
+            || { echo "::error::CVCPKG_PUBLISHER_TOKEN is not set"; exit 1; }
+          for f in dist/*.tar.gz; do
+            echo "=== publish $(basename "${f}")"
+            cvcpkg publish "${f}" --server "${CVCPKG_SERVER}" --org "${CVCPKG_ORG}"
+          done

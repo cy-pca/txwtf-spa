@@ -1,0 +1,50 @@
+schema_version: 1
+recipe:
+  name: txwtf-spa
+  # .github/workflows/cvcpkg-publish.yml keeps this equal to package.json's
+  # version and to the release tag.
+  upstream_version: "0.7.0"
+  cvc_revision: 1
+  kind: data
+
+  maintainer: "CyberPC Angel, LLC"
+  maintainer_url: "https://github.com/cy-pca"
+  homepage: https://github.com/cy-pca/txwtf-spa
+  license: "MIT"
+  tags: [web, javascript, txwtf]
+  description: >-
+    The TX.WTF web app: the single-page app a TX.WTF server serves at /app,
+    as static files under share/txwtf-spa/web. Serve it with the backend
+    (TXWTF_WEB_DIR, or install txwtf-full) or from any static server with a
+    config.json naming the backend (docs/FRONTEND.md#runtime-config). No
+    build step and no runtime dependencies.
+
+# The source is this repository; cvcpkg resolves a vendored path against the
+# directory that holds recipes/, the repository root.
+source:
+  type: vendored
+  path: .
+
+patches: []
+
+depends:
+  build: []
+  runtime: []
+
+build:
+  build_type_independent: true
+  matrix:
+    - platform: any
+      script: build.sh
+
+test:
+  script: test.sh
+
+package:
+  files:
+    - { glob: "share/txwtf-spa/web/", platforms: [any] }
+    - { glob: "share/txwtf-spa/web/index.html", platforms: [any] }
+    - { glob: "share/txwtf-spa/web/js/api.js", platforms: [any] }
+    - { glob: "share/txwtf-spa/web/js/app.js", platforms: [any] }
+    - { glob: "share/txwtf-spa/web/css/app.css", platforms: [any] }
+    - { glob: "share/licenses/txwtf-spa/LICENSE", platforms: [any] }

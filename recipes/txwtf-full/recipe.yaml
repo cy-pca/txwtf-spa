@@ -1,0 +1,48 @@
+schema_version: 1
+recipe:
+  name: txwtf-full
+  # Versioned with txwtf-spa (cvcpkg-publish.yml checks both against
+  # package.json and the release tag). The ranges below say which releases of
+  # each package go together.
+  upstream_version: "0.7.0"
+  cvc_revision: 1
+
+  maintainer: "CyberPC Angel, LLC"
+  maintainer_url: "https://github.com/cy-pca"
+  homepage: https://github.com/cy-pca/txwtf-spa
+  license: "MIT"
+  tags: [meta, txwtf, server, web]
+  description: >-
+    A TX.WTF server with its web app: installs txwtf-cp312 (the backend) and
+    txwtf-spa (the web app, under share/txwtf-spa/web) into one prefix. Run the
+    backend with TXWTF_WEB_DIR=<prefix>/share/txwtf-spa/web to serve the app at
+    /app. The package's only file is share/txwtf-full/BUNDLE, which names the
+    two parts.
+
+# Nothing to build from; build.sh writes the marker file cvcpkg needs a
+# package to own.
+source:
+  type: none
+
+patches: []
+
+depends:
+  build: []
+  runtime:
+    # The backend: 0.7 is the first with TXWTF_WEB_DIR (cy-pca/txwtf#40).
+    - { name: txwtf-cp312, version: ">=0.7.0,<0.8.0" }
+    # The web app, from this repository.
+    - { name: txwtf-spa, version: ">=0.7.0,<0.8.0" }
+
+build:
+  build_type_independent: true
+  matrix:
+    - platform: any
+      script: build.sh
+
+test:
+  script: test.sh
+
+package:
+  files:
+    - { glob: "share/txwtf-full/BUNDLE", platforms: [any] }
