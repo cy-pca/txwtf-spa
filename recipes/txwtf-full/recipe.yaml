@@ -4,7 +4,7 @@ recipe:
   # Versioned with txwtf-spa (cvcpkg-publish.yml checks both against
   # package.json and the release tag). The ranges below say which releases of
   # each package go together.
-  upstream_version: "0.7.1"
+  upstream_version: "0.7.2"
   cvc_revision: 1
 
   maintainer: "CyberPC Angel, LLC"
