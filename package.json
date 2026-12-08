@@ -1,6 +1,6 @@
 {
   "name": "txwtf-spa",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "The TX.WTF web app (single-page app) and its tests",
   "private": true,
   "scripts": {

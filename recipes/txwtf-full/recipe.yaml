@@ -4,7 +4,7 @@ recipe:
   # Versioned with txwtf-spa (cvcpkg-publish.yml checks both against
   # package.json and the release tag). The ranges below say which releases of
   # each package go together.
-  upstream_version: "0.7.0"
+  upstream_version: "0.7.1"
   cvc_revision: 1
 
   maintainer: "CyberPC Angel, LLC"
@@ -29,10 +29,11 @@ patches: []
 depends:
   build: []
   runtime:
-    # The backend: 0.7 is the first with TXWTF_WEB_DIR (cy-pca/txwtf#40).
-    - { name: txwtf-cp312, version: ">=0.7.0,<0.8.0" }
+    # The backend: 0.7 is the first with TXWTF_WEB_DIR (cy-pca/txwtf#40); 0.7.1 and later
+    # (federation and attachment fixes).
+    - { name: txwtf-cp312, version: ">=0.7.1,<0.8.0" }
     # The web app, from this repository.
-    - { name: txwtf-spa, version: ">=0.7.0,<0.8.0" }
+    - { name: txwtf-spa, version: ">=0.7.1,<0.8.0" }
 
 build:
   build_type_independent: true

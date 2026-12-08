@@ -30,8 +30,8 @@ concurrency:
 
 env:
   NODE_VERSION: "22"
-  # The first txwtf-cp312 with TXWTF_WEB_DIR (cy-pca/txwtf#40).
-  TXWTF_BACKEND_VERSION: "0.7.0"
+  # The newest txwtf-cp312 (0.7.0 was the first with TXWTF_WEB_DIR, cy-pca/txwtf#40).
+  TXWTF_BACKEND_VERSION: "0.7.1"
   # The cvcpkg CLI, pinned as cy-pca/txwtf's systemd-rehearsal.yml pins it.
   CVCPKG_SHA: 77eeb5033af0ecb718146ff43d9d0e4c4ca7515d
 
