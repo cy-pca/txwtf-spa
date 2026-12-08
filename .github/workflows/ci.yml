@@ -120,6 +120,9 @@ jobs:
           VERSION="${REQUESTED:-$TXWTF_BACKEND_VERSION}"
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           cvcpkg install "txwtf-cp312==$VERSION" --org cy-pca --prefix "$RUNNER_TEMP/txwtf"
+      # bin/txwtf's shebang is `/usr/bin/env python3.12`, which finds the
+      # runner's Python, not the prefix's; run the prefix interpreter as
+      # cy-pca/txwtf's deploy.sh does.
       - name: Start the backend, serving this web/
         run: |
           mkdir -p "$RUNNER_TEMP/uploads"
@@ -128,7 +131,7 @@ jobs:
               TXWTF_RATE_LIMIT_ENABLED=0 \
               TXWTF_STORAGE_PATH="$RUNNER_TEMP/uploads" \
               TXWTF_API_JWT_SECRET="ci-$GITHUB_RUN_ID-$RANDOM$RANDOM" \
-            "$RUNNER_TEMP/txwtf/bin/txwtf" backend -h 127.0.0.1 -p 8087 \
+            "$RUNNER_TEMP/txwtf/bin/python3.12" -I -m txwtf backend -h 127.0.0.1 -p 8087 \
               --db-file "$RUNNER_TEMP/txwtf.db" > "$RUNNER_TEMP/backend.log" 2>&1 &
           for _ in $(seq 1 60); do
             curl -sf http://127.0.0.1:8087/health > /dev/null && break
