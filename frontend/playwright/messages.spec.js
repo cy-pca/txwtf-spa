@@ -83,6 +83,42 @@ test.describe('Direct messages screen', () => {
     await searchInput.fill('Ally');
     await expect(allyItem).toBeVisible();
   });
+
+  test('a plaintext send refused as encrypted keeps the draft and turns the lock on', async ({ page }) => {
+    const fixtures = createMessageFixtures();
+    await openMessagesWithFixtures(page, fixtures);
+    await page.evaluate(() => {
+      // The peer encrypted the conversation after this tab read the list.
+      window.txwtfApi.sendDirectMessage = async () => {
+        const e = new Error('This conversation is end-to-end encrypted (E2EEConversationEncrypted)');
+        e.status = 409;
+        throw e;
+      };
+      window.txwtfApi.listEncryptedMessages = async () => ({ messages: [] });
+      // No keys in this test: a controller with nothing to decrypt.
+      window.getMessagingE2EE = async () => ({ decryptIncoming: async () => ({ text: '' }) });
+    });
+
+    await page.locator('#dm-conversations-container .panel-block', { hasText: 'Ally Ops' }).click();
+    await expect(page.locator('#dm-messages-content')).toContainText('gm from ally');
+    await expect(page.locator('#dm-encryption-icon')).toHaveClass(/fa-lock-open/);
+
+    await page.evaluate(() => setQuillContent('dm-content', '<p>hello ally</p>'));
+    await expect.poll(() => page.evaluate(() => getQuillText('dm-content'))).toBe('hello ally');
+
+    let offered = '';
+    page.once('dialog', (dialog) => {
+      offered = dialog.message();
+      dialog.dismiss();
+    });
+    await page.evaluate(() => sendDMMessage());
+
+    expect(offered).toContain('now end-to-end encrypted');
+    await expect(page.locator('#dm-encryption-icon')).toHaveClass(/fa-lock(?!-open)/);
+    await expect(page.locator('#dm-messages-content')).toContainText('This conversation is end-to-end encrypted');
+    expect(await page.evaluate(() => getQuillText('dm-content'))).toBe('hello ally');
+    expect(await page.evaluate(() => dmState.selectedConversation.is_encrypted)).toBe(true);
+  });
 });
 
 test.describe('New conversation creation', () => {

@@ -408,6 +408,26 @@ Search and manage all users:
 - Pagination support
 - Click a user to view/edit their profile
 
+### Messages: encrypted conversations
+
+A conversation's lock turns on end-to-end encryption, and it can't be turned
+off. From then on the SPA seals what it sends, and TX.WTF refuses plaintext
+there. So the SPA never sends while unsure of the flag:
+
+- A conversation the list hasn't cached (one opened from a profile, a
+  notification, search or a link) is read from the conversation list before
+  it's shown, or before anything is sent to it. If it can't be read, nothing
+  is sent.
+- The flag is set again on `social.dm_conversation_encrypted` (handled by
+  type, on whichever channel it comes), on an encrypted message, and on a DM
+  notification for the open conversation. The open conversation then reloads
+  from the encrypted channel.
+- A plaintext send refused with a 409 `E2EEConversationEncrypted` keeps the
+  draft, reloads the conversation encrypted, and offers to send the draft
+  sealed.
+- Encrypted messages have no reaction controls. The reactions routes take
+  plaintext message ids, and an encrypted message's id is another table's.
+
 ## Currencies Modal
 
 Access via "Currencies" menu button. Features:
