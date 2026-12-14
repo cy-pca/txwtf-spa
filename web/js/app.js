@@ -2758,7 +2758,14 @@ function setupWebSocketHandlers() {
     api.ws.on('social.dm_participant_role_changed', _onGroupEvent);
     api.ws.on('social.dm_conversation_updated', _onGroupEvent);
     api.ws.on('social.dm_conversation_deleted', _onGroupEvent);
-    
+
+    // A participant turned encryption on: the open conversation's next
+    // message must be sealed. Handled by type, on whichever channel it comes.
+    api.ws.on('social.dm_conversation_encrypted', (event) => {
+        const data = (event && event.data) ? event.data : event;
+        handleDMConversationEncrypted(data);
+    });
+
     // Handle new posts for feed updates
     api.ws.on('social.post_created', (event) => {
         console.log('[WebSocket] New post created:', event);
@@ -3518,6 +3525,11 @@ function handleNotificationEvent(event) {
         updateNotificationBadge();
         // Show toast
         showInfo(event.data.message || 'New notification');
+        if (event.data && event.data.notification_type === 'direct_message') {
+            _dmOnMessageNotification(event.data.related_id).catch((e) =>
+                console.warn('Failed to re-read the conversation:', e)
+            );
+        }
     } else if (subtype === 'notification.viewed') {
         // Update badge
         updateNotificationBadge();
@@ -25419,6 +25431,110 @@ async function toggleDMEncryption() {
     }
 }
 
+// How far _dmFetchConversation reads the conversation list for one it hasn't
+// cached: TX.WTF has no route for a single conversation.
+const DM_FETCH_PAGE = 100;
+const DM_FETCH_PAGES = 10;
+
+/**
+ * Record that a conversation is end-to-end encrypted: its cached list row and,
+ * when it's the open one, dmState.selectedConversation and the lock button.
+ * Encryption can't be turned off, so nothing clears it. Returns whether the
+ * open conversation was plaintext until now (it then needs reloading from the
+ * encrypted channel).
+ */
+function _dmSetEncrypted(conversationId) {
+    const open = dmState.selectedConversation;
+    const changed = !!(open && open.id === conversationId && !open.is_encrypted);
+    const listConv = dmState.conversations.find((c) => c.id === conversationId);
+    if (listConv) listConv.is_encrypted = true;
+    if (changed) {
+        open.is_encrypted = true;
+        _updateDMEncryptionToggle(open);
+    }
+    return changed;
+}
+
+/**
+ * The conversation as the server has it now, read from the conversation list,
+ * or null when it isn't in the user's first DM_FETCH_PAGES pages. An
+ * encrypted one is recorded (_dmSetEncrypted). Throws when the list can't be
+ * read.
+ */
+async function _dmFetchConversation(conversationId) {
+    for (let page = 0; page < DM_FETCH_PAGES; page++) {
+        const rows =
+            (await api.getConversations(DM_FETCH_PAGE, page * DM_FETCH_PAGE)) || [];
+        const found = rows.find((c) => c.id === conversationId);
+        if (found) {
+            if (found.is_encrypted) _dmSetEncrypted(conversationId);
+            return found;
+        }
+        if (rows.length < DM_FETCH_PAGE) return null;
+    }
+    return null;
+}
+
+/**
+ * social.dm_conversation_encrypted: a participant turned encryption on. The
+ * open conversation reloads from the encrypted channel, so its next message
+ * is sealed, not sent in plaintext.
+ */
+function handleDMConversationEncrypted(data) {
+    const conversationId = data && data.conversation_id;
+    if (conversationId == null) return;
+    if (_dmSetEncrypted(conversationId) && state.currentScreen === 'messages') {
+        loadConversationMessages();
+    }
+}
+
+/**
+ * A DM notification for the open plaintext conversation: read its flag again,
+ * since the message may be an encrypted one, its sender having turned
+ * encryption on. The notification is the SPA's live signal for a message: the
+ * social.dm_* events go to the conversation's channel, which the socket
+ * doesn't offer.
+ */
+async function _dmOnMessageNotification(conversationId) {
+    const open = dmState.selectedConversation;
+    if (conversationId == null || !open || open.id !== conversationId) return;
+    if (_dmConvIsEncrypted(open) || state.currentScreen !== 'messages') return;
+    await _dmFetchConversation(conversationId);
+    if (_dmConvIsEncrypted(dmState.selectedConversation)) {
+        await loadConversationMessages();
+    }
+}
+
+/** TX.WTF refused a plaintext message: the conversation is encrypted (409). */
+function _dmIsEncryptedRefusal(error) {
+    return !!(
+        error &&
+        error.status === 409 &&
+        /\(E2EEConversationEncrypted\)/.test(error.message || '')
+    );
+}
+
+/**
+ * The conversation was encrypted after this tab last read it, and TX.WTF
+ * refused the plaintext message. The draft stays in the composer; the
+ * conversation reloads from the encrypted channel, and the sender may send
+ * the draft sealed.
+ */
+async function _dmOnEncryptedRefusal(conv, plainText) {
+    _dmSetEncrypted(conv.id);
+    conv.is_encrypted = true;
+    _updateDMEncryptionToggle(conv);
+    await loadConversationMessages();
+    hideLoading();
+    const ok = confirm(
+        'This conversation is now end-to-end encrypted, so your message ' +
+            "wasn't sent. Send it encrypted?"
+    );
+    if (!ok) return;
+    showLoading();
+    await _sendEncryptedDMMessage(conv, plainText);
+}
+
 /**
  * Build a plaintext-shaped message object (the structure renderDMMessage
  * expects) from a server encrypted message + its decrypted payload.
@@ -25878,6 +25994,19 @@ async function selectConversation(conversationId) {
     dmState.selectedConversationId = conversationId;
     dmState.selectedConversation = dmState.conversations.find(c => c.id === conversationId);
     dmState.messages = [];
+    if (!dmState.selectedConversation) {
+        // Not among the cached rows (a profile's Message, a notification,
+        // search, a link): read it, so whether it's encrypted is known before
+        // it's shown or anything is sent.
+        let conv = null;
+        try {
+            conv = await _dmFetchConversation(conversationId);
+        } catch (e) {
+            console.warn('Failed to read the conversation:', e);
+        }
+        if (dmState.selectedConversationId !== conversationId) return;
+        dmState.selectedConversation = conv;
+    }
     
     // Update conversation list selection
     const convItems = document.querySelectorAll('#dm-conversations-container .panel-block');
@@ -25893,6 +26022,12 @@ async function selectConversation(conversationId) {
     // Show messages container
     document.getElementById('dm-no-conversation-selected').classList.add('is-hidden');
     document.getElementById('dm-messages-container').classList.remove('is-hidden');
+    if (!dmState.selectedConversation) {
+        document.getElementById('dm-messages-content').innerHTML =
+            '<div class="has-text-centered py-4 has-text-danger">This conversation couldn\'t be loaded</div>';
+        _updateDMEncryptionToggle(null);
+        return;
+    }
     
     // Load conversation details
     await loadConversationMessages();
@@ -26082,12 +26217,14 @@ function renderDMMessage(message) {
     }
 
     // Reaction chips + quick-react controls (POST_TYPES feature 13). Locked
-    // messages can't be reacted to until unlocked.
-    const reactionsHtml = message.is_locked ? '' : _renderDMReactions(message);
+    // messages can't be reacted to until unlocked. Encrypted ones have none:
+    // the reactions routes take plaintext message ids, and an encrypted
+    // message's id is another table's.
+    const reactionsHtml = (message.is_locked || message._encrypted) ? '' : _renderDMReactions(message);
 
     // Use the same box/media structure as posts
     return `
-        <article class="dm-message box mb-3${message.is_ephemeral ? ' dm-ephemeral' : ''}" style="padding: 0.75rem;" data-sender-id="${message.sender_id}" data-message-id="${message.id}">
+        <article class="dm-message box mb-3${message.is_ephemeral ? ' dm-ephemeral' : ''}" style="padding: 0.75rem;" data-sender-id="${message.sender_id}" data-message-id="${message.id}"${message._encrypted ? ' data-encrypted="1"' : ''}>
             <article class="media">
                 <figure class="media-left">
                     <p class="image is-48x48">
@@ -26163,7 +26300,7 @@ function _applyDMReactions(messageId, reactions) {
     const container = document.querySelector(
         `#dm-messages-content .dm-message[data-message-id="${messageId}"]`
     );
-    if (!container) return;
+    if (!container || container.dataset.encrypted) return;
     const html = _renderDMReactions({ id: messageId, reactions, is_locked: false });
     const row = container.querySelector('.dm-reactions');
     if (row) {
@@ -26285,7 +26422,8 @@ async function handleDMReactionEvent(messageId) {
     const container = document.querySelector(
         `#dm-messages-content .dm-message[data-message-id="${messageId}"]`
     );
-    if (!container) return;
+    // An encrypted bubble's id isn't the plaintext message's this event names.
+    if (!container || container.dataset.encrypted) return;
     try {
         const res = await api.getDMReactions(messageId);
         _applyDMReactions(messageId, res.reactions || []);
@@ -27045,12 +27183,25 @@ async function sendDMMessage() {
         return;
     }
     
+    let conv = dmState.selectedConversation;
     try {
         showLoading();
 
+        // Never send without knowing whether the conversation is encrypted:
+        // one the list hasn't cached is read first.
+        if (!conv) {
+            conv = await _dmFetchConversation(dmState.selectedConversationId);
+            if (!conv) {
+                showError("This conversation couldn't be loaded, so nothing was sent");
+                return;
+            }
+            if (dmState.selectedConversationId === conv.id) {
+                dmState.selectedConversation = conv;
+            }
+        }
+
         // Encrypted conversations (1:1 or group) seal the body client-side.
-        const conv = dmState.selectedConversation;
-        if (conv && _dmConvIsEncrypted(conv)) {
+        if (_dmConvIsEncrypted(conv)) {
             await _sendEncryptedDMMessage(conv, plainText);
             return;
         }
@@ -27107,6 +27258,14 @@ async function sendDMMessage() {
         dmState.messages.push(message);
         
     } catch (error) {
+        if (conv && _dmIsEncryptedRefusal(error)) {
+            try {
+                await _dmOnEncryptedRefusal(conv, plainText);
+            } catch (e) {
+                handleApiError(e);
+            }
+            return;
+        }
         handleApiError(error);
     } finally {
         hideLoading();
@@ -27253,6 +27412,10 @@ function handleDMMessageReceived(event) {
     const message = data.message;
     
     if (!conversationId || !message) return;
+    
+    // An encrypted message means the conversation is encrypted, whatever this
+    // tab last read.
+    if (message.is_encrypted) _dmSetEncrypted(conversationId);
     
     // Don't show notification if we sent this message ourselves
     if (message.sender_id === state.user?.id) return;
