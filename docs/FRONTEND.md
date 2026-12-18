@@ -427,6 +427,12 @@ there. So the SPA never sends while unsure of the flag:
   sealed.
 - Encrypted messages have no reaction controls. The reactions routes take
   plaintext message ids, and an encrypted message's id is another table's.
+- The lock follows `can_encrypt` (TX.WTF since cy-pca/txwtf#96). When it's false,
+  the open lock is shown disabled. Its title says why in the SPA's own words
+  for a `bridged` conversation (one that reaches a Direct Connect hub), and
+  plainly otherwise. A refused encrypt (409 `E2EEConversationBridged` or
+  `E2EEConversationHasGuest`) disables it too. A server without the field
+  leaves the lock as it was.
 
 ## Currencies Modal
 
