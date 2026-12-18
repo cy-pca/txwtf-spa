@@ -25373,6 +25373,15 @@ function _dmConvIsEncrypted(conv) {
     return !!(conv && conv.is_encrypted);
 }
 
+/**
+ * Whether TX.WTF says the conversation can't be encrypted now
+ * (``can_encrypt: false``: bridged, or with a guest in it). A server without
+ * the field leaves the lock as it was.
+ */
+function _dmCantEncrypt(conv) {
+    return !!(conv && !_dmConvIsEncrypted(conv) && conv.can_encrypt === false);
+}
+
 /** Reflect the conversation's encryption state on the header lock button. */
 function _updateDMEncryptionToggle(conv) {
     const btn = document.getElementById('dm-encryption-toggle-btn');
@@ -25383,12 +25392,22 @@ function _updateDMEncryptionToggle(conv) {
         return;
     }
     btn.classList.remove('is-hidden');
+    const scope = conv.is_group ? 'group' : 'conversation';
     if (_dmConvIsEncrypted(conv)) {
         icon.className = 'fas fa-lock';
         btn.classList.add('has-text-success');
         btn.title = conv.is_group
             ? 'This group is end-to-end encrypted'
             : 'This conversation is end-to-end encrypted';
+        btn.disabled = true;
+    } else if (_dmCantEncrypt(conv)) {
+        // The reasons are TX.WTF's; bridged is the one the SPA words itself.
+        icon.className = 'fas fa-lock-open';
+        btn.classList.remove('has-text-success');
+        btn.title = conv.bridged
+            ? `This ${scope} reaches a Direct Connect hub, whose users can't ` +
+              "read encrypted messages, so it can't be encrypted"
+            : `This ${scope} can't be end-to-end encrypted`;
         btn.disabled = true;
     } else {
         icon.className = 'fas fa-lock-open';
@@ -25403,7 +25422,7 @@ function _updateDMEncryptionToggle(conv) {
 /** Lock button handler: turn on encryption for the current conversation. */
 async function toggleDMEncryption() {
     const conv = dmState.selectedConversation;
-    if (!conv || _dmConvIsEncrypted(conv)) return;
+    if (!conv || _dmConvIsEncrypted(conv) || _dmCantEncrypt(conv)) return;
     const scope = conv.is_group ? 'group' : 'conversation';
     const ok = confirm(
         `Turn on end-to-end encryption for this ${scope}? Existing plaintext ` +
@@ -25425,10 +25444,30 @@ async function toggleDMEncryption() {
         );
         await loadConversationMessages();
     } catch (error) {
+        // Refused since the list was read (a guest joined, or it was bridged):
+        // the lock says so from now on.
+        if (_dmIsUnencryptableRefusal(error)) {
+            conv.can_encrypt = false;
+            if (/\(E2EEConversationBridged\)/.test(error.message || '')) {
+                conv.bridged = true;
+            }
+            _updateDMEncryptionToggle(conv);
+        }
         handleApiError(error);
     } finally {
         hideLoading();
     }
+}
+
+/** TX.WTF refused to encrypt the conversation: bridged, or with a guest (409). */
+function _dmIsUnencryptableRefusal(error) {
+    return !!(
+        error &&
+        error.status === 409 &&
+        /\((E2EEConversationBridged|E2EEConversationHasGuest)\)/.test(
+            error.message || ''
+        )
+    );
 }
 
 // How far _dmFetchConversation reads the conversation list for one it hasn't
