@@ -17,7 +17,7 @@ fail() { echo "FAIL: $*"; exit 1; }
 echo "-- txwtf-spa smoke test --"
 
 for f in index.html js/api.js js/app.js js/txwtf-websocket.js css/app.css \
-         js/embed.js js/backgrounds/earth.js img/atxcf_logo_small.jpg; do
+         js/embed.js js/background-manager.js img/atxcf_logo_small.jpg; do
     [ -s "${WEB}/${f}" ] || fail "missing ${f}"
 done
 [ ! -e "${WEB}/config.json" ] || fail "the package ships a config.json"

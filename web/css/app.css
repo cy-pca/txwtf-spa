@@ -59,6 +59,10 @@
     
     /* Shadow */
     --theme-shadow: rgba(0, 0, 0, 0.3);
+
+    /* Strength of the colour glows in the background gradient (app.js
+       applyTheme() lowers it for light themes) */
+    --theme-bg-glow: 22%;
     
     /* Input fields */
     --theme-input-bg: #363652;
@@ -111,47 +115,88 @@ figure.image > video.is-rounded,
 }
 
 /* ==================== Background Container ==================== */
+/* The default background ('theme' mode), and the base layer under image and
+   video backgrounds: a gradient drawn from the theme's own colours, so every
+   preset, light or dark, gets one that matches it. Soft glows of the primary
+   and secondary colours drift slowly over the background colours; they stay
+   faint (--theme-bg-glow, lower for light themes) so text over them stays
+   readable. Browsers without color-mix() get the plain gradient. */
 #background-container {
     position: fixed;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
+    inset: 0;
     z-index: -1;
     overflow: hidden;
     pointer-events: none;
-}
-
-/* Theme background (default) */
-#background-container.theme-active {
-    background: linear-gradient(135deg, var(--theme-bg-primary) 0%, var(--theme-bg-secondary) 100%);
-}
-
-/* WebGL background */
-#background-container.webgl-active {
-    background: transparent;
-    pointer-events: auto; /* Allow orbit controls interaction */
-}
-
-#background-container.webgl-active canvas {
-    display: block;
-    width: 100%;
-    height: 100%;
-}
-
-/* Attachment background */
-#background-container.attachment-active {
     background-color: var(--theme-bg-primary);
+    background-image: linear-gradient(
+        160deg,
+        var(--theme-bg-primary) 0%,
+        var(--theme-bg-secondary) 55%,
+        var(--theme-bg-primary) 100%
+    );
 }
 
-/* Video background element */
-#background-container .background-video {
+#background-container::before {
+    content: '';
     position: absolute;
-    top: 0;
-    left: 0;
+    inset: -25%;
+    background-image:
+        radial-gradient(40% 35% at 25% 30%,
+            color-mix(in srgb, var(--theme-primary) var(--theme-bg-glow), transparent), transparent),
+        radial-gradient(45% 40% at 75% 70%,
+            color-mix(in srgb, var(--theme-secondary) var(--theme-bg-glow), transparent), transparent),
+        radial-gradient(30% 30% at 65% 20%,
+            color-mix(in srgb, var(--theme-primary) calc(var(--theme-bg-glow) * 0.6), transparent), transparent);
+    animation: txwtf-background-drift 60s ease-in-out infinite alternate;
+    will-change: transform;
+}
+
+@keyframes txwtf-background-drift {
+    from { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+    to   { transform: translate3d(-5%, 4%, 0) rotate(10deg) scale(1.1); }
+}
+
+/* An image or video covers the gradient: stop its drift. */
+#background-container.media-visible::before {
+    animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #background-container::before {
+        animation: none;
+    }
+}
+
+/* Image and video layers. They start transparent, so the gradient shows while
+   they load, and fade in once they have a frame to show. Two video layers
+   cross-fade between clips (background-manager.js, VideoCycle): the one
+   fading in is .is-front, over the old one, which keeps its last frame. */
+#background-container .background-media {
+    position: absolute;
+    inset: 0;
     width: 100%;
     height: 100%;
+    z-index: 1;
+    opacity: 0;
+    transition: opacity 0.8s ease;
+}
+
+#background-container .background-media.is-visible {
+    opacity: 1;
+}
+
+#background-container .background-media.is-front {
+    z-index: 2;
+}
+
+#background-container .background-video {
     object-fit: cover;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #background-container .background-media {
+        transition: none;
+    }
 }
 
 /* Profile background media layer.
@@ -188,7 +233,6 @@ figure.image > video.is-rounded,
 }
 
 /* Ensure content is readable over any background */
-body.has-webgl-background #app-container,
 body.has-attachment-background #app-container {
     position: relative;
     z-index: 1;

@@ -11,22 +11,10 @@
     <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
     <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
     <script src="https://cdn.jsdelivr.net/npm/quill@2.0.3/dist/quill.js"></script>
-    
-    <!-- ES Module Shims for import maps in older browsers -->
-    <script async src="https://unpkg.com/es-module-shims@1.6.3/dist/es-module-shims.js"></script>
-    
-    <!-- Three.js import map for WebGL backgrounds -->
-    <script type="importmap">
-    {
-        "imports": {
-            "three": "https://unpkg.com/three@0.151.3/build/three.module.js",
-            "three/addons/": "https://unpkg.com/three@0.151.3/examples/jsm/"
-        }
-    }
-    </script>
 </head>
 <body>
-    <!-- Dynamic Background Container -->
+    <!-- Page background: the theme gradient, and any image or video over it
+         (js/background-manager.js) -->
     <div id="background-container"></div>
     <!-- Profile background media (fixed, fills viewport, does not scroll) -->
     <div id="profile-bg-layer"></div>
@@ -266,8 +254,7 @@
                                     <div class="select is-small is-fullwidth">
                                         <select id="login-background-mode" onchange="changeLoginBackground()">
                                             <option value="default">Site Default</option>
-                                            <option value="theme">Theme Colors</option>
-                                            <option value="webgl">3D Earth (WebGL)</option>
+                                            <option value="theme">Theme Gradient</option>
                                         </select>
                                     </div>
                                 </div>
@@ -5106,8 +5093,8 @@
                     <!-- Background Settings Tab Content -->
                     <div id="settings-content-background" class="settings-tab-content is-hidden">
                         <div class="notification is-info is-light mb-4">
-                            <span class="icon"><i class="fas fa-globe"></i></span>
-                            Configure the site background. WebGL mode shows animated 3D graphics, Attachment mode uses an uploaded image, and Theme mode uses CSS gradient colors.
+                            <span class="icon"><i class="fas fa-palette"></i></span>
+                            Configure the site background. Theme mode draws a gradient from the current theme's colors, Attachment mode uses an uploaded image, and Videos mode plays uploaded videos over that gradient.
                         </div>
 
                         <!-- User's Personal Preference (stored in browser) -->
@@ -5123,8 +5110,7 @@
                                             <div class="select is-fullwidth">
                                                 <select id="user-background-preference" onchange="changeUserBackgroundPreference()">
                                                     <option value="default">Use Site Default</option>
-                                                    <option value="theme">Theme Colors</option>
-                                                    <option value="webgl">3D Earth (WebGL)</option>
+                                                    <option value="theme">Theme Gradient</option>
                                                 </select>
                                             </div>
                                         </div>
@@ -5146,8 +5132,7 @@
                                         <div class="control is-expanded">
                                             <div class="select is-fullwidth">
                                                 <select id="setting-background-mode" onchange="updateBackgroundModeVisibility(this.value)">
-                                                    <option value="theme">Theme (CSS Colors)</option>
-                                                    <option value="webgl">WebGL (3D Graphics)</option>
+                                                    <option value="theme">Theme (Gradient)</option>
                                                     <option value="attachment">Attachment (Image)</option>
                                                     <option value="videos">Videos (Random Video)</option>
                                                 </select>
@@ -5160,35 +5145,6 @@
                                         </div>
                                     </div>
                                     <p class="help mt-2">Default for users who haven't set their own preference</p>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- WebGL Settings (shown when mode = webgl) -->
-                        <div id="background-webgl-settings" class="is-hidden">
-                            <h4 class="title is-5 mt-5">WebGL Settings</h4>
-                            <div class="box has-background-light">
-                                <div class="field is-horizontal">
-                                    <div class="field-label is-normal">
-                                        <label class="label">Type</label>
-                                    </div>
-                                    <div class="field-body">
-                                        <div class="field has-addons">
-                                            <div class="control is-expanded">
-                                                <div class="select is-fullwidth">
-                                                    <select id="setting-background-webgl-type">
-                                                        <option value="earth">Earth (Spinning Globe)</option>
-                                                    </select>
-                                                </div>
-                                            </div>
-                                            <div class="control">
-                                                <button id="btn-save-background-webgl-type" class="button is-primary" onclick="saveBackgroundWebGLType()">
-                                                    <span class="icon"><i class="fas fa-save"></i></span>
-                                                </button>
-                                            </div>
-                                        </div>
-                                        <p class="help mt-2">Select the WebGL background animation type</p>
-                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -10795,55 +10751,5 @@
     <script src="/static/js/federation-admin.js"></script>
     <script src="/static/js/topup.js"></script>
     <script src="/static/js/public-stats.js"></script>
-    
-    <!-- Background Manager (ES Module) -->
-    <script type="module">
-        import { backgroundManager, BackgroundManager } from '/static/js/background-manager.js';
-        
-        // Make available globally for app.js integration
-        window.backgroundManager = backgroundManager;
-        window.BackgroundManager = BackgroundManager;
-        
-        // Initialize background when DOM is ready
-        document.addEventListener('DOMContentLoaded', async () => {
-            const container = document.getElementById('background-container');
-            if (container) {
-                // Check for WebGL support and device capabilities
-                const webglSupported = BackgroundManager.isWebGLSupported();
-                const isLowPower = BackgroundManager.isLowPowerDevice();
-                
-                // Default to earth WebGL background if supported, otherwise theme
-                let initialSettings;
-                if (webglSupported && !isLowPower) {
-                    initialSettings = { mode: 'webgl', webgl: { type: 'earth' } };
-                } else {
-                    initialSettings = { mode: 'theme' };
-                }
-                
-                // Try to load background settings from localStorage cache
-                try {
-                    const cached = localStorage.getItem('txwtf_background_settings');
-                    if (cached) {
-                        const parsed = JSON.parse(cached);
-                        // Only use WebGL if supported and not low power
-                        if (parsed.mode === 'webgl' && (!webglSupported || isLowPower)) {
-                            console.log('WebGL background disabled due to device constraints');
-                            parsed.mode = 'theme';
-                        }
-                        initialSettings = parsed;
-                    }
-                } catch (e) {
-                    console.warn('Failed to load cached background settings:', e);
-                }
-                
-                await backgroundManager.init(container, initialSettings);
-                
-                // Dispatch event to notify app.js that background manager is ready
-                window.dispatchEvent(new CustomEvent('backgroundManagerReady', { 
-                    detail: { manager: backgroundManager } 
-                }));
-            }
-        });
-    </script>
 </body>
 </html>

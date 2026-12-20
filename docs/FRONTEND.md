@@ -7,7 +7,6 @@ This document covers the web-based frontend for TX.WTF, a banking and market tra
 The frontend is a single-page application (SPA) built with:
 - **Bulma CSS** - Modern CSS framework for styling
 - **Font Awesome** - Icon library
-- **Three.js** - WebGL 3D graphics library (for backgrounds)
 - **Vanilla JavaScript** - No framework dependencies
 
 All frontend files are located in `web/`:
@@ -15,7 +14,6 @@ All frontend files are located in `web/`:
 - `js/api.js` - API client for backend communication
 - `js/app.js` - Application logic and UI handling
 - `js/background-manager.js` - Background mode management
-- `js/backgrounds/earth.js` - WebGL Earth background renderer
 - `css/app.css` - Custom styles
 
 This repository, `cy-pca/txwtf-spa`, was carved out of `cy-pca/txwtf`
@@ -55,32 +53,43 @@ These settings affect:
 
 ## Background System
 
-The site features a configurable background system with three modes:
+The page background lives in `#background-container` (`js/background-manager.js`,
+styled in `css/app.css` under "Background Container"). It has three modes:
 
 ### Theme Mode (Default)
-Uses CSS gradient colors derived from the current theme. No additional resources loaded.
+A gradient drawn from the current theme's colors: the background colors, with
+faint glows of the primary and secondary colors drifting slowly over them
+(fainter on light themes, still under `prefers-reduced-motion`). No additional
+resources are loaded. The gradient is also the base layer under the other two
+modes, so it shows while an image or video loads, and if one fails to.
 
-### WebGL Mode
-Renders animated 3D graphics using Three.js. Currently available:
-
-**Earth Background** (`earth.js`)
-- Rotating Earth globe with realistic texture mapping
-- Atmospheric glow effect using custom GLSL shaders
-- Automatic animation pause when browser tab is hidden
-- Smooth camera controls with OrbitControls
+A mode the app does not have is drawn as the gradient. That includes `webgl`,
+which older servers may still store (the three.js earth background was removed
+in 2026-12).
 
 ### Attachment Mode
-Displays a static or tiled image from the UserFile system.
+Displays a static or tiled image from the UserFile system. It fades in over the
+gradient once it has loaded.
+
+### Videos Mode
+Plays a video from a list of UserFile IDs, muted and in a loop, fading in over
+the gradient once it is playing. With **Cycle Videos** on, the background plays
+through the list in a fresh random order on each pass, without a blank frame
+between clips:
+
+- Two `<video>` elements take turns. While one plays, the other loads the next
+  clip (`preload="auto"`).
+- When a clip ends it keeps its last frame on screen. The next one starts, and
+  fades in over it once it is playing.
+- A clip that fails to load is skipped for the rest of the visit.
+- A hidden tab pauses the clip on screen.
 
 ### User Preferences
 Users can set their own background preference, which is saved in browser localStorage:
 - Available from the login screen under "Advanced Options"
 - Available from Settings > Background tab
-- Options: "Use Site Default", "Theme Colors", or "3D Earth (WebGL)"
+- Options: "Use Site Default" or "Theme Gradient"
 - Changes apply immediately without page reload
-
-### WebGL Support
-The system automatically detects WebGL support. If a user or administrator selects WebGL mode on a device that doesn't support it, the system gracefully falls back to Theme mode and displays a notification.
 
 ## Authentication
 
@@ -355,22 +364,15 @@ Configure application settings through multiple tabs:
 *Your Background Preference (available to all users)*
 - Choose your personal background preference:
   - **Use Site Default**: Follow the site administrator's setting
-  - **Theme Colors**: Simple CSS gradient background
-  - **3D Earth (WebGL)**: Animated rotating globe with atmospheric effects
+  - **Theme Gradient**: The gradient from your theme's colors
 - Preference is saved in browser localStorage
 - Changes take effect immediately
-- If WebGL is not supported on your device, it will automatically fall back to Theme mode
 
 *Site Default Background (requires admin permissions)*
 
 Configure the default site background for users who haven't set a personal preference:
 
-- **Theme Mode** - Uses CSS gradient colors from the current theme. No configuration needed.
-
-- **WebGL Mode** - Displays animated 3D graphics rendered with Three.js.
-  - *Type*: Select the WebGL animation (currently "Earth" - a rotating globe with atmospheric glow effect)
-  - Provides an immersive visual experience
-  - Automatically pauses animation when tab is not visible to save resources
+- **Theme Mode** - A gradient from the current theme's colors. No configuration needed.
 
 - **Attachment Mode** - Uses an uploaded image as background.
   - *Image ID*: Enter the UserFile ID of an uploaded image
@@ -379,6 +381,12 @@ Configure the default site background for users who haven't set a personal prefe
     - **Contain**: Fit within viewport, may show margins
     - **Fill**: Stretch to fill (may distort)
     - **Tile**: Repeat as pattern
+
+- **Videos Mode** - Plays uploaded videos as the background, muted.
+  - *Video IDs*: Comma-separated UserFile IDs of videos
+  - *Fit Mode*: As for Attachment Mode (Tile shows as Cover)
+  - *Cycle Videos*: Off, one random video loops per page load. On, the videos
+    play one after another (see [Videos Mode](#videos-mode))
 
 Preview and Reset buttons allow testing changes before saving.
 
@@ -545,9 +553,10 @@ package's `web/` (to the installed `txwtf-spa` once the split lands):
 
 The backend's own pages load a few files from `/static`. They ship with the
 backend in `txwtf/assets/` and win over the SPA's copies, so these URLs never
-break: `/static/js/backgrounds/earth.js` and `/static/textures/*` (the
-permalink background), `/static/js/embed.js` (third-party embeds) and the
-default images under `/static/img/` (`txwtf/core/defaults.py`).
+break: `/static/js/embed.js` (third-party embeds) and the default images under
+`/static/img/` (`txwtf/core/defaults.py`). The permalink page's background is
+a CSS gradient; the WebGL globe it used to load (`/static/js/backgrounds/earth.js`
+and `/static/textures/*`) is gone, with the `webgl` background mode.
 
 ### App routes
 

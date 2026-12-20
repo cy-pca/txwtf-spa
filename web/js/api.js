@@ -1229,8 +1229,9 @@ class TxwtfAPI {
     // ==================== Background Settings ====================
 
     /**
-     * Get all background settings
-     * @returns {Promise<{mode: string, webgl_type: string, attachment_id: number, attachment_fit: string, attachment_url: string}>}
+     * Get all background settings. An older server may also return
+     * `webgl_type`, and `mode: 'webgl'`, which the app draws as 'theme'.
+     * @returns {Promise<{mode: string, attachment_id: number, attachment_fit: string, attachment_url: string, video_ids: number[], videos_fit: string, videos_cycle: boolean}>}
      */
     async getBackgroundSettings() {
         return this.request('GET', '/site/background');
@@ -1238,7 +1239,7 @@ class TxwtfAPI {
 
     /**
      * Get background mode
-     * @returns {Promise<string>} 'webgl', 'attachment', or 'theme'
+     * @returns {Promise<string>} 'theme', 'attachment' or 'videos'
      */
     async getBackgroundMode() {
         return this.request('GET', '/site/background/mode');
@@ -1246,26 +1247,10 @@ class TxwtfAPI {
 
     /**
      * Set background mode
-     * @param {string} mode - 'webgl', 'attachment', or 'theme'
+     * @param {string} mode - 'theme', 'attachment' or 'videos'
      */
     async setBackgroundMode(mode) {
         return this.request('PUT', '/site/background/mode', { mode });
-    }
-
-    /**
-     * Get WebGL background type
-     * @returns {Promise<string>} e.g., 'earth'
-     */
-    async getBackgroundWebGLType() {
-        return this.request('GET', '/site/background/webgl/type');
-    }
-
-    /**
-     * Set WebGL background type
-     * @param {string} type - e.g., 'earth'
-     */
-    async setBackgroundWebGLType(type) {
-        return this.request('PUT', '/site/background/webgl/type', { type });
     }
 
     /**
