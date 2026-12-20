@@ -553,9 +553,10 @@ package's `web/` (to the installed `txwtf-spa` once the split lands):
 
 The backend's own pages load a few files from `/static`. They ship with the
 backend in `txwtf/assets/` and win over the SPA's copies, so these URLs never
-break: `/static/js/backgrounds/earth.js` and `/static/textures/*` (the
-permalink background), `/static/js/embed.js` (third-party embeds) and the
-default images under `/static/img/` (`txwtf/core/defaults.py`).
+break: `/static/js/embed.js` (third-party embeds) and the default images under
+`/static/img/` (`txwtf/core/defaults.py`). The permalink page's background is
+a CSS gradient; the WebGL globe it used to load (`/static/js/backgrounds/earth.js`
+and `/static/textures/*`) is gone, with the `webgl` background mode.
 
 ### App routes
 
