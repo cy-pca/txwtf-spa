@@ -3,7 +3,7 @@ recipe:
   name: txwtf-spa
   # .github/workflows/cvcpkg-publish.yml keeps this equal to package.json's
   # version and to the release tag.
-  upstream_version: "0.7.4"
+  upstream_version: "0.7.5"
   cvc_revision: 1
   kind: data
 
