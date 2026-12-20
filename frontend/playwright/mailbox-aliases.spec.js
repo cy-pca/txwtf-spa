@@ -22,17 +22,14 @@ const { test, expect } = require('./fixtures');
  * next line. What it shows is every step being slow -- a bare page.evaluate
  * 4-6s, a click 16-20s, an expect 5-9s -- so the 180s budget ran out on
  * whatever step happened to be last (the modal-close assertion in one run,
- * the alias-list refresh in the other). The page's main thread was busy
- * because index.html's inline bootstrap defaults the page background to the
- * three.js WebGL earth whenever WebGL is available and the device is not
- * "low power" (hardwareConcurrency <= 2). Headless Chromium in the CI
- * container reports the host's cores and renders WebGL through SwiftShader,
- * so each test page was running a software-rendered globe at up to 60fps
- * while competing with eight other pages and the backend for the CPU.
- * setupLoggedInUser() therefore pins the background to the static theme
- * before the page loads, stubs the bootstrap API calls so setup never waits
- * on the shared backend, and waits for the bootstrap to finish routing
- * before injecting the logged-in state.
+ * the alias-list refresh in the other). The page's main thread was busy:
+ * the default page background was then a three.js WebGL earth, which
+ * headless Chromium software-renders through SwiftShader, at up to 60fps,
+ * while competing with eight other pages and the backend for the CPU (the
+ * earth has since been removed). setupLoggedInUser() therefore turns off
+ * animations, stubs the bootstrap API calls so setup never waits on the
+ * shared backend, and waits for the bootstrap to finish routing before
+ * injecting the logged-in state.
  */
 
 async function setupLoggedInUser(page) {
@@ -41,17 +38,6 @@ async function setupLoggedInUser(page) {
   // (ticker, notification pulse, etc.).
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.addInitScript(() => {
-    // Both the inline bootstrap in index.html (txwtf_background_settings)
-    // and app.js initializeBackgroundManager() (txwtf_background_mode) read
-    // localStorage before choosing a background mode. Seeding both with the
-    // static theme means no three.js, textures or requestAnimationFrame
-    // render loop ever load -- see the file header for why that matters.
-    try {
-      localStorage.setItem('txwtf_background_settings', JSON.stringify({ mode: 'theme' }));
-      localStorage.setItem('txwtf_background_mode', 'theme');
-    } catch (e) {
-      // localStorage can throw in private mode; the page still loads.
-    }
     const css = '*, *::before, *::after { animation-duration: 0s !important; animation-delay: 0s !important; transition-duration: 0s !important; transition-delay: 0s !important; }';
     const apply = () => {
       const s = document.createElement('style');

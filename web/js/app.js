@@ -361,6 +361,9 @@ function applyTheme(colors) {
         root.style.setProperty('--theme-input-border', 'rgba(255, 255, 255, 0.2)');
         root.style.setProperty('--theme-input-text', colors.textPrimary);
     }
+
+    // Fainter colour glows in the background gradient on a light background
+    root.style.setProperty('--theme-bg-glow', bgBrightness > 128 ? '14%' : '22%');
 }
 
 // Get brightness of a hex color (0-255)
@@ -819,18 +822,14 @@ async function loadBackgroundSettingsToForm() {
         // Load server settings for admin section
         const settings = await api.getBackgroundSettings();
         
-        // Set mode dropdown
+        // Set mode dropdown (a mode this app no longer has, such as an older
+        // server's 'webgl', shows as the theme gradient it draws)
+        const mode = normalizeBackgroundMode(settings.mode);
         const modeSelect = document.getElementById('setting-background-mode');
-        if (modeSelect && settings.mode) {
-            modeSelect.value = settings.mode;
+        if (modeSelect) {
+            modeSelect.value = mode;
         }
-        
-        // Set WebGL type
-        const webglTypeSelect = document.getElementById('setting-background-webgl-type');
-        if (webglTypeSelect && settings.webgl_type) {
-            webglTypeSelect.value = settings.webgl_type;
-        }
-        
+
         // Set attachment settings
         const attachmentIdInput = document.getElementById('setting-background-attachment-id');
         if (attachmentIdInput && settings.attachment_id) {
@@ -859,7 +858,7 @@ async function loadBackgroundSettingsToForm() {
         }
 
         // Update visibility of mode-specific settings
-        updateBackgroundModeVisibility(settings.mode);
+        updateBackgroundModeVisibility(mode);
         
     } catch (error) {
         console.error('Failed to load background settings:', error);
@@ -884,65 +883,16 @@ async function changeUserBackgroundPreference() {
     }
     
     // Apply immediately
-    if (window.backgroundManager) {
-        const { BackgroundManager } = await import('./background-manager.js');
-        
-        if (selectedMode === 'default') {
-            // Reload server settings
-            try {
-                const settings = await api.getBackgroundSettings();
-                let mode = settings.mode || 'theme';
-                
-                if (mode === 'webgl' && !BackgroundManager.isWebGLSupported()) {
-                    mode = 'theme';
-                }
-                
-                await window.backgroundManager.updateSettings({
-                    mode: mode,
-                    webgl: { type: settings.webgl_type || 'earth' },
-                    attachment: {
-                        id: settings.attachment_id,
-                        url: settings.attachment_url || null,
-                        fit: settings.attachment_fit || 'cover'
-                    },
-                    // Include videos so a "default" reload of a videos-mode site
-                    // actually has ids to play instead of falling back to theme.
-                    videos: {
-                        ids: settings.video_ids || [],
-                        fit: settings.videos_fit || 'cover',
-                        shuffle: true,
-                        cycle: !!settings.videos_cycle
-                    }
-                });
-            } catch (error) {
-                await window.backgroundManager.setMode('theme');
-            }
-        } else if (selectedMode === 'webgl') {
-            if (BackgroundManager.isWebGLSupported()) {
-                await window.backgroundManager.setMode('webgl');
-            } else {
-                showNotification('WebGL is not supported on this device.', 'warning');
-                select.value = 'theme';
-                setUserBackgroundPreference('theme');
-                await window.backgroundManager.setMode('theme');
-            }
-        } else {
-            await window.backgroundManager.setMode(selectedMode);
-        }
-    }
+    await applyBackgroundPreference(selectedMode);
     
     showNotification('Background preference saved', 'success');
 }
 
 // Update visibility of mode-specific settings panels
 function updateBackgroundModeVisibility(mode) {
-    const webglSettings = document.getElementById('background-webgl-settings');
     const attachmentSettings = document.getElementById('background-attachment-settings');
     const videosSettings = document.getElementById('background-videos-settings');
 
-    if (webglSettings) {
-        webglSettings.classList.toggle('is-hidden', mode !== 'webgl');
-    }
     if (attachmentSettings) {
         attachmentSettings.classList.toggle('is-hidden', mode !== 'attachment');
     }
@@ -970,27 +920,6 @@ async function saveBackgroundMode() {
     } catch (error) {
         console.error('Failed to save background mode:', error);
         showNotification('Failed to save background mode: ' + error.message, 'danger');
-    }
-}
-
-// Save WebGL type
-async function saveBackgroundWebGLType() {
-    const webglTypeSelect = document.getElementById('setting-background-webgl-type');
-    if (!webglTypeSelect) return;
-    
-    const webglType = webglTypeSelect.value;
-    
-    try {
-        await api.setBackgroundWebGLType(webglType);
-        showNotification('WebGL type saved', 'success');
-        
-        // Re-initialize WebGL background if currently active
-        if (window.backgroundManager && window.backgroundManager.currentMode === 'webgl') {
-            window.backgroundManager.setWebGLType(webglType);
-        }
-    } catch (error) {
-        console.error('Failed to save WebGL type:', error);
-        showNotification('Failed to save WebGL type: ' + error.message, 'danger');
     }
 }
 
@@ -1120,27 +1049,20 @@ async function saveBackgroundVideosCycle() {
 // Preview background settings without saving
 async function previewBackgroundSettings() {
     const mode = document.getElementById('setting-background-mode')?.value || 'theme';
-    const webglType = document.getElementById('setting-background-webgl-type')?.value || 'earth';
     const attachmentId = document.getElementById('setting-background-attachment-id')?.value;
     const attachmentFit = document.getElementById('setting-background-attachment-fit')?.value || 'cover';
     
     if (window.backgroundManager) {
         // Store original settings for reset
         if (!window.backgroundManager.originalSettings) {
-            window.backgroundManager.originalSettings = {
-                mode: window.backgroundManager.currentMode,
-                webglType: window.backgroundManager.currentWebGLType,
-                attachmentId: window.backgroundManager.currentAttachmentId,
-                attachmentFit: window.backgroundManager.currentAttachmentFit
-            };
+            window.backgroundManager.originalSettings = window.backgroundManager.getSettings();
         }
         
         // Apply preview
-        window.backgroundManager.setMode(mode);
-        if (mode === 'webgl') {
-            window.backgroundManager.setWebGLType(webglType);
-        } else if (mode === 'attachment' && attachmentId) {
+        if (mode === 'attachment' && attachmentId) {
             window.backgroundManager.setAttachment(parseInt(attachmentId, 10), attachmentFit);
+        } else {
+            window.backgroundManager.setMode(mode);
         }
         
         showNotification('Previewing background settings', 'info');
@@ -1150,13 +1072,7 @@ async function previewBackgroundSettings() {
 // Reset background preview to original settings
 function resetBackgroundPreview() {
     if (window.backgroundManager && window.backgroundManager.originalSettings) {
-        const orig = window.backgroundManager.originalSettings;
-        window.backgroundManager.setMode(orig.mode);
-        if (orig.mode === 'webgl') {
-            window.backgroundManager.setWebGLType(orig.webglType);
-        } else if (orig.mode === 'attachment') {
-            window.backgroundManager.setAttachment(orig.attachmentId, orig.attachmentFit);
-        }
+        window.backgroundManager.updateSettings(window.backgroundManager.originalSettings);
         window.backgroundManager.originalSettings = null;
         showNotification('Background reset to saved settings', 'info');
     }
@@ -1511,15 +1427,38 @@ document.addEventListener('DOMContentLoaded', async () => {
     await loadFeedPageSize();
 });
 
+// The background modes background-manager.js draws. It draws any other
+// stored mode, such as the 'webgl' an older server may still return, as the
+// theme gradient; so does this app's settings UI.
+const BACKGROUND_MODES = ['theme', 'attachment', 'videos'];
+
+function normalizeBackgroundMode(mode) {
+    return BACKGROUND_MODES.includes(mode) ? mode : 'theme';
+}
+
+// The background manager's settings for a /site/background response
+function backgroundSettingsFromServer(settings) {
+    return {
+        mode: normalizeBackgroundMode(settings.mode),
+        attachment: {
+            id: settings.attachment_id ?? null,
+            url: settings.attachment_url || null,
+            fit: settings.attachment_fit || 'cover'
+        },
+        videos: {
+            ids: settings.video_ids || [],
+            fit: settings.videos_fit || 'cover',
+            shuffle: true,
+            cycle: !!settings.videos_cycle
+        }
+    };
+}
+
 // Initialize background manager from site settings
 async function initializeBackgroundManager() {
     try {
         // Dynamically import the background manager
         const { BackgroundManager } = await import('./background-manager.js');
-        
-        // Check WebGL support
-        const webglSupported = BackgroundManager.isWebGLSupported();
-        console.log('WebGL supported:', webglSupported);
         
         // Get the background container
         const container = document.getElementById('background-container');
@@ -1531,94 +1470,48 @@ async function initializeBackgroundManager() {
         // Create global background manager instance
         window.backgroundManager = new BackgroundManager();
         
-        // Determine which background mode to use.
-        // Precedence: a per-visitor localStorage preference wins in general, BUT
-        // a site-configured video/image background always overrides the WebGL
-        // globe (see below).
-        let mode = 'theme';
-        let webglType = 'earth';
-        let attachmentId = null;
-        let attachmentUrl = null;
-        let attachmentFit = 'cover';
-        let videoIds = [];
-        let videosFit = 'cover';
-        let videosCycle = false;
-
-        // ALWAYS load the server settings: we need them both to honor a
-        // site-configured media background and because the chosen mode needs the
-        // ids/urls to render (the old code skipped this whenever a localStorage
-        // preference was set, so a site video/image was never even fetched).
-        let serverMode = null;
+        // ALWAYS load the server settings: an image or video background needs
+        // their ids and urls. Without them the theme gradient shows.
+        let settings = backgroundSettingsFromServer({});
         try {
-            const settings = await api.getBackgroundSettings();
-            serverMode = settings.mode || 'theme';
-            webglType = settings.webgl_type || 'earth';
-            attachmentId = settings.attachment_id;
-            attachmentUrl = settings.attachment_url || null;
-            attachmentFit = settings.attachment_fit || 'cover';
-            videoIds = settings.video_ids || [];
-            videosFit = settings.videos_fit || 'cover';
-            videosCycle = !!settings.videos_cycle;
+            settings = backgroundSettingsFromServer(await api.getBackgroundSettings());
         } catch (error) {
             console.log('Could not load server background settings:', error.message);
         }
 
-        // Did the site admin explicitly configure a video/image background?
-        const siteHasVideos = serverMode === 'videos' && videoIds.length > 0;
-        const siteHasAttachment =
-            serverMode === 'attachment' && (attachmentId || attachmentUrl);
-        const siteHasMedia = siteHasVideos || siteHasAttachment;
-
+        // A per-visitor localStorage preference wins over the site's mode.
         const userPref = getUserBackgroundPreference();
         if (userPref && userPref !== 'default') {
-            mode = userPref;
-            console.log('Using user background preference from localStorage:', mode);
+            settings.mode = normalizeBackgroundMode(userPref);
+            console.log('Using user background preference from localStorage:', settings.mode);
         } else {
-            mode = serverMode || 'theme';
-            console.log('Using server background settings, mode:', mode);
-        }
-
-        // A site-configured video/image background ALWAYS overrides the custom
-        // WebGL background. Without this, a visitor whose stored preference (or
-        // the default) resolves to 'webgl' would see the globe instead of the
-        // admin's chosen media background.
-        if (mode === 'webgl' && siteHasMedia) {
-            mode = serverMode;
-            console.log('Site video/image background overrides the WebGL globe');
-        }
-
-        // If WebGL is requested but not supported, fall back to theme
-        if (mode === 'webgl' && !webglSupported) {
-            console.warn('WebGL not supported, falling back to theme mode');
-            mode = 'theme';
-            // If this was the user's preference, notify them
-            if (userPref === 'webgl') {
-                showNotification('WebGL is not supported on this device. Using theme background instead.', 'warning');
-            }
+            console.log('Using server background settings, mode:', settings.mode);
         }
         
         // Initialize with the determined settings
-        await window.backgroundManager.init(container, {
-            mode: mode,
-            webgl: { type: webglType },
-            attachment: { id: attachmentId, url: attachmentUrl, fit: attachmentFit },
-            videos: { ids: videoIds, fit: videosFit, shuffle: true, cycle: videosCycle }
-        });
+        await window.backgroundManager.init(container, settings);
         
         // Update the login screen dropdown to reflect current preference
         updateLoginBackgroundDropdown();
         
-        console.log('Background manager initialized with mode:', mode);
+        console.log('Background manager initialized with mode:', settings.mode);
     } catch (error) {
         console.log('Background manager initialization skipped:', error.message);
-        // Fall back to theme mode if background manager fails
+        // The container's CSS gradient shows if the background manager fails
     }
 }
 
 // Get user's background preference from localStorage
 function getUserBackgroundPreference() {
     try {
-        return localStorage.getItem('txwtf_background_mode');
+        const mode = localStorage.getItem('txwtf_background_mode');
+        // A preference for a mode this app no longer has (the old 'webgl'
+        // earth) is dropped, so the site default applies.
+        if (mode && mode !== 'default' && !BACKGROUND_MODES.includes(mode)) {
+            localStorage.removeItem('txwtf_background_mode');
+            return null;
+        }
+        return mode;
     } catch (e) {
         return null;
     }
@@ -1657,54 +1550,24 @@ async function changeLoginBackground() {
     setUserBackgroundPreference(selectedMode);
     
     // Apply immediately
-    if (window.backgroundManager) {
-        // Import BackgroundManager to check WebGL support
-        const { BackgroundManager } = await import('./background-manager.js');
-        
-        if (selectedMode === 'default') {
-            // Reload server settings
-            try {
-                const settings = await api.getBackgroundSettings();
-                let mode = settings.mode || 'theme';
-                
-                // Check WebGL support
-                if (mode === 'webgl' && !BackgroundManager.isWebGLSupported()) {
-                    mode = 'theme';
-                }
-                
-                await window.backgroundManager.updateSettings({
-                    mode: mode,
-                    webgl: { type: settings.webgl_type || 'earth' },
-                    attachment: {
-                        id: settings.attachment_id,
-                        url: settings.attachment_url || null,
-                        fit: settings.attachment_fit || 'cover'
-                    },
-                    // Include videos so a "default" reload of a videos-mode site
-                    // actually has ids to play instead of falling back to theme.
-                    videos: {
-                        ids: settings.video_ids || [],
-                        fit: settings.videos_fit || 'cover',
-                        shuffle: true,
-                        cycle: !!settings.videos_cycle
-                    }
-                });
-            } catch (error) {
-                await window.backgroundManager.setMode('theme');
-            }
-        } else if (selectedMode === 'webgl') {
-            // Check WebGL support before applying
-            if (BackgroundManager.isWebGLSupported()) {
-                await window.backgroundManager.setMode('webgl');
-            } else {
-                showNotification('WebGL is not supported on this device.', 'warning');
-                dropdown.value = 'theme';
-                setUserBackgroundPreference('theme');
-                await window.backgroundManager.setMode('theme');
-            }
-        } else {
-            await window.backgroundManager.setMode(selectedMode);
+    await applyBackgroundPreference(selectedMode);
+}
+
+// Apply a visitor's background preference; 'default' follows the site's
+// setting
+async function applyBackgroundPreference(selectedMode) {
+    if (!window.backgroundManager) return;
+
+    if (selectedMode === 'default') {
+        // Reload server settings
+        try {
+            const settings = await api.getBackgroundSettings();
+            await window.backgroundManager.updateSettings(backgroundSettingsFromServer(settings));
+        } catch (error) {
+            await window.backgroundManager.setMode('theme');
         }
+    } else {
+        await window.backgroundManager.setMode(selectedMode);
     }
 }
 
@@ -9106,7 +8969,6 @@ function updateSettingsFieldStates() {
         'setting-avatar-max-kb': { get: 'SiteSettingGet', set: 'SiteSettingSet' },
         // Background settings - use SiteSettingSet for write permission
         'setting-background-mode': { get: 'SiteSettingGet', set: 'SiteSettingSet' },
-        'setting-background-webgl-type': { get: 'SiteSettingGet', set: 'SiteSettingSet' },
         'setting-background-attachment-id': { get: 'SiteSettingGet', set: 'SiteSettingSet' },
         'setting-background-attachment-fit': { get: 'SiteSettingGet', set: 'SiteSettingSet' }
     };
@@ -24202,222 +24064,6 @@ function updateRegistryButtonVisibility() {
         const canAccess = hasPermission('admin') || hasPermission('registry.read') || hasPermission('registry.write');
         btn.classList.toggle('is-hidden', !canAccess);
     }
-}
-
-// ==================== Background Management ====================
-
-// Background settings state
-const backgroundState = {
-    initialized: false,
-    mode: 'theme',
-    webglType: 'earth',
-    attachmentId: null,
-    attachmentFit: 'cover',
-    attachmentUrl: null,
-    videoIds: [],
-    videosFit: 'cover',
-    videosCycle: false
-};
-
-/**
- * Initialize background management - called when backgroundManager is ready
- */
-window.addEventListener('backgroundManagerReady', async (event) => {
-    console.log('Background manager ready, loading settings...');
-    backgroundState.initialized = true;
-    
-    // Try to load background settings from server after login
-    // For now, the backgroundManager uses localStorage cache
-});
-
-/**
- * Load background settings from server
- * Called after successful login
- */
-async function loadBackgroundSettings() {
-    if (!window.backgroundManager) {
-        console.warn('Background manager not available');
-        return;
-    }
-    
-    try {
-        // Try to load from server API
-        const settings = await api.getBackgroundSettings();
-        if (settings) {
-            backgroundState.mode = settings.mode || 'theme';
-            backgroundState.webglType = settings.webgl_type || 'earth';
-            backgroundState.attachmentId = settings.attachment_id;
-            backgroundState.attachmentFit = settings.attachment_fit || 'cover';
-            backgroundState.attachmentUrl = settings.attachment_url;
-            backgroundState.videoIds = settings.video_ids || [];
-            backgroundState.videosFit = settings.videos_fit || 'cover';
-            backgroundState.videosCycle = !!settings.videos_cycle;
-
-            // Apply settings
-            await applyBackgroundSettings();
-            
-            // Cache in localStorage for next page load
-            cacheBackgroundSettings();
-        }
-    } catch (error) {
-        // API might not exist yet or user doesn't have permission
-        console.log('Could not load background settings from server:', error.message);
-    }
-}
-
-/**
- * Apply current background settings
- */
-async function applyBackgroundSettings() {
-    if (!window.backgroundManager) {
-        console.warn('Background manager not available');
-        return;
-    }
-    
-    const settings = {
-        mode: backgroundState.mode,
-        webgl: { type: backgroundState.webglType },
-        attachment: {
-            id: backgroundState.attachmentId,
-            fit: backgroundState.attachmentFit,
-            url: backgroundState.attachmentUrl
-        },
-        videos: {
-            ids: backgroundState.videoIds,
-            fit: backgroundState.videosFit,
-            shuffle: true,
-            cycle: backgroundState.videosCycle
-        }
-    };
-
-    await window.backgroundManager.updateSettings(settings);
-
-    // Update body class for CSS styling
-    document.body.classList.remove('has-webgl-background', 'has-attachment-background', 'has-dynamic-background');
-    if (backgroundState.mode === 'webgl') {
-        document.body.classList.add('has-webgl-background', 'has-dynamic-background');
-    } else if (backgroundState.mode === 'attachment' || backgroundState.mode === 'videos') {
-        document.body.classList.add('has-attachment-background', 'has-dynamic-background');
-    }
-}
-
-/**
- * Cache background settings in localStorage
- */
-function cacheBackgroundSettings() {
-    try {
-        const settings = {
-            mode: backgroundState.mode,
-            webgl: { type: backgroundState.webglType },
-            attachment: {
-                id: backgroundState.attachmentId,
-                fit: backgroundState.attachmentFit,
-                url: backgroundState.attachmentUrl
-            },
-            videos: {
-                ids: backgroundState.videoIds,
-                fit: backgroundState.videosFit,
-                shuffle: true,
-                cycle: backgroundState.videosCycle
-            }
-        };
-        localStorage.setItem('txwtf_background_settings', JSON.stringify(settings));
-    } catch (e) {
-        console.warn('Failed to cache background settings:', e);
-    }
-}
-
-/**
- * Set background mode
- * @param {string} mode - 'webgl', 'attachment', or 'theme'
- */
-async function setBackgroundMode(mode) {
-    backgroundState.mode = mode;
-    await applyBackgroundSettings();
-    cacheBackgroundSettings();
-}
-
-/**
- * Set WebGL background type
- * @param {string} type - WebGL type (e.g., 'earth')
- */
-async function setBackgroundWebGLType(type) {
-    backgroundState.webglType = type;
-    if (backgroundState.mode === 'webgl') {
-        await applyBackgroundSettings();
-    }
-    cacheBackgroundSettings();
-}
-
-/**
- * Set attachment background
- * @param {number} attachmentId - UserFile ID
- * @param {string} fit - Fit mode
- * @param {string} url - Optional direct URL
- */
-async function setBackgroundAttachment(attachmentId, fit = 'cover', url = null) {
-    backgroundState.attachmentId = attachmentId;
-    backgroundState.attachmentFit = fit;
-    backgroundState.attachmentUrl = url;
-    if (backgroundState.mode === 'attachment') {
-        await applyBackgroundSettings();
-    }
-    cacheBackgroundSettings();
-}
-
-/**
- * Preview background without saving
- * @param {Object} settings - Temporary settings to preview
- */
-async function previewBackground(settings) {
-    if (!window.backgroundManager) return;
-    
-    await window.backgroundManager.updateSettings(settings);
-    
-    // Update body classes for preview
-    document.body.classList.remove('has-webgl-background', 'has-attachment-background', 'has-dynamic-background');
-    if (settings.mode === 'webgl') {
-        document.body.classList.add('has-webgl-background', 'has-dynamic-background');
-    } else if (settings.mode === 'attachment') {
-        document.body.classList.add('has-attachment-background', 'has-dynamic-background');
-    }
-}
-
-/**
- * Restore background to saved settings (cancel preview)
- */
-async function restoreBackground() {
-    await applyBackgroundSettings();
-}
-
-/**
- * Get available WebGL background types
- */
-function getAvailableWebGLTypes() {
-    if (window.backgroundManager) {
-        return window.backgroundManager.getWebGLTypes();
-    }
-    return ['earth'];
-}
-
-/**
- * Get available attachment fit modes
- */
-function getAvailableFitModes() {
-    if (window.backgroundManager) {
-        return window.backgroundManager.getFitModes();
-    }
-    return ['fill', 'cover', 'contain', 'tile'];
-}
-
-/**
- * Check if WebGL is supported
- */
-function isWebGLSupported() {
-    if (window.BackgroundManager) {
-        return window.BackgroundManager.isWebGLSupported();
-    }
-    return false;
 }
 
 // ==================== Profile Screen ====================

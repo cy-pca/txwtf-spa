@@ -66,9 +66,10 @@ def site_info():
     }
 
 
+# Without webgl_type, as txwtf answers once WebGL backgrounds are gone; the
+# SPA ignores it from an older server.
 BACKGROUND = {
     "mode": "theme",
-    "webgl_type": "earth",
     "attachment_id": None,
     "attachment_fit": "cover",
     "attachment_url": None,
